@@ -1,12 +1,10 @@
 import re
-
 # THIS IS TO ADD CUSTOMERS
 
 from database.db_connection import get_connection
 def add_customer(full_name, phone, email=None, address=None, city=None):
     """
     Add a new customer to the AutoCare database.
-
     Returns:
         customer_id of the newly created customer.
     """
@@ -77,7 +75,7 @@ def get_all_customers():
         return customers
     finally:
         conn.close()
-        
+
 # THIS IS TO GET CUSTOMER BY ID
 
 def get_customer_by_id(customer_id):
