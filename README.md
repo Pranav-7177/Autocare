@@ -467,8 +467,8 @@ Repository commit history records contributions from:
 
 | Contributor (Git Handle) | Role / Contribution Area |
 |---|---|
-| **`Pranav` / `Pranav-7717`** | Repository contributor Backend and Database development|
-| **`Srivani597`** | Repository contributor Frontend development|
+| **`Pranav` / `Pranav-7717`** | Repository contributor and Backend and Database development|
+| **`Srivani597`** | Repository contributor and Frontend development|
 |**` `25311a67d5-adithya`**|Testing |
 ---
 
