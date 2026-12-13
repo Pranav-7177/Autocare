@@ -2,10 +2,30 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv/
 venv/
+env/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.local
+.env.*.local
+.streamlit/secrets.toml
+
+# Database backups and dumps
+*.sql.backup
+*.dump
+*.bak
+
+# Local temporary and OS files
+*.tmp
+*.temp
+*.log
+*.swp
+.DS_Store
+Thumbs.db

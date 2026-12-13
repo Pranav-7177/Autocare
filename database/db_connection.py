@@ -11,6 +11,7 @@ DEFAULT_DB_HOST = "localhost"
 DEFAULT_DB_NAME = "autocare_db"
 DEFAULT_DB_USER = "postgres"
 DEFAULT_DB_PORT = 5432
+LOCAL_DB_HOSTS = {"localhost", "127.0.0.1", "::1"}
 POOL_MIN_CONN = 1
 POOL_MAX_CONN = 10
 CONNECT_TIMEOUT_SECONDS = 5
@@ -62,28 +63,76 @@ def _load_env_file(env_path=ENV_FILE_PATH):
             _env_loaded_keys.discard(key)
 
 
+def _read_streamlit_secret(key):
+    """Safely retrieve a configuration key from st.secrets when running on Streamlit."""
+    try:
+        import streamlit as st
+
+        secrets = getattr(st, "secrets", None)
+        if secrets is None:
+            return None
+
+        if key in secrets:
+            val = secrets[key]
+            return str(val).strip() if val is not None and str(val).strip() else None
+
+        for section_name in ("autocare_db", "postgres", "postgresql", "database"):
+            if section_name in secrets:
+                section = secrets[section_name]
+                if hasattr(section, "__contains__") and key in section:
+                    val = section[key]
+                    return str(val).strip() if val is not None and str(val).strip() else None
+    except Exception:
+        return None
+    return None
+
+
+def _get_config_value(key, default=None):
+    """Resolve a setting from process environment / .env first, then Streamlit secrets."""
+    env_val = os.getenv(key)
+    if env_val is not None and str(env_val).strip():
+        return str(env_val).strip()
+
+    secret_val = _read_streamlit_secret(key)
+    if secret_val is not None:
+        return secret_val
+
+    return default
+
+
 def _get_db_config():
-    """Read non-sensitive connection settings and password from environment variables."""
+    """Read non-sensitive connection settings and password from env/.env or st.secrets."""
     _load_env_file()
 
-    port_raw = os.getenv("AUTOCARE_DB_PORT", str(DEFAULT_DB_PORT))
+    port_raw = _get_config_value("AUTOCARE_DB_PORT", str(DEFAULT_DB_PORT))
     try:
         port = int(port_raw)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"Invalid AUTOCARE_DB_PORT value: {port_raw}") from exc
 
-    password = os.getenv("AUTOCARE_DB_PASSWORD")
+    password = _get_config_value("AUTOCARE_DB_PASSWORD")
     if not password:
-        raise ValueError("AUTOCARE_DB_PASSWORD is not configured.")
+        raise ValueError(
+            "AUTOCARE_DB_PASSWORD is not configured. Set it in .env locally or in Streamlit Secrets."
+        )
 
-    return {
-        "host": os.getenv("AUTOCARE_DB_HOST", DEFAULT_DB_HOST),
-        "database": os.getenv("AUTOCARE_DB_NAME", DEFAULT_DB_NAME),
-        "user": os.getenv("AUTOCARE_DB_USER", DEFAULT_DB_USER),
+    host = _get_config_value("AUTOCARE_DB_HOST", DEFAULT_DB_HOST)
+    sslmode = _get_config_value("AUTOCARE_DB_SSLMODE")
+    if not sslmode and host.strip().lower() not in LOCAL_DB_HOSTS:
+        sslmode = "require"
+
+    config = {
+        "host": host,
+        "database": _get_config_value("AUTOCARE_DB_NAME", DEFAULT_DB_NAME),
+        "user": _get_config_value("AUTOCARE_DB_USER", DEFAULT_DB_USER),
         "password": password,
         "port": port,
         "connect_timeout": CONNECT_TIMEOUT_SECONDS,
     }
+    if sslmode:
+        config["sslmode"] = sslmode
+
+    return config
 
 
 def _classify_connection_error(exc):
@@ -239,9 +288,10 @@ def check_database_connection():
     """Verify PostgreSQL availability and autocare_db access using get_connection()."""
     global _last_error
 
-    db_name = os.getenv("AUTOCARE_DB_NAME", DEFAULT_DB_NAME)
-    host = os.getenv("AUTOCARE_DB_HOST", DEFAULT_DB_HOST)
-    port = os.getenv("AUTOCARE_DB_PORT", str(DEFAULT_DB_PORT))
+    _load_env_file()
+    db_name = _get_config_value("AUTOCARE_DB_NAME", DEFAULT_DB_NAME)
+    host = _get_config_value("AUTOCARE_DB_HOST", DEFAULT_DB_HOST)
+    port = _get_config_value("AUTOCARE_DB_PORT", str(DEFAULT_DB_PORT))
 
     conn = get_connection()
     if conn is None:
