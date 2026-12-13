@@ -1,33 +1,146 @@
-import streamlit as st 
+import streamlit as st
+
+from database.db_connection import check_database_connection
+from services.auth_service import authenticate_user, change_password
 from services.customer_service import (
     add_customer,
+    delete_customer,
     get_all_customers,
     get_customer_by_id,
     update_customer,
-    delete_customer
+)
+from services.user_service import (
+    create_user,
+    delete_user,
+    get_all_users,
+    get_user_by_id,
+    reset_user_password,
+    set_user_active_status,
+    update_user,
 )
 from services.vehicle_service import (
     add_vehicle,
+    delete_vehicle,
     get_all_vehicles,
     get_vehicle_by_id,
     get_vehicles_by_customer,
     update_vehicle,
-    delete_vehicle
 )
+from utils.auth import is_admin, require_role
+
+
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
-    layout="wide"
+    layout="wide",
 )
 
-st.title("🚗 AutoCare")
-st.subheader("Vehicle Service Centre Management")
 
-st.sidebar.title("AutoCare Menu")
+def ensure_database_connection(force_refresh=False):
+    """Ensure DB connectivity is verified once per session and reused across reruns."""
+    if (
+        force_refresh
+        or "db_status" not in st.session_state
+        or not st.session_state["db_status"].get("connected")
+    ):
+        st.session_state["db_status"] = check_database_connection()
 
-page = st.sidebar.radio(
-    "Navigation",
-    [
+    return st.session_state["db_status"]
+
+
+def render_db_status_sidebar(db_status):
+    """Display the PostgreSQL connection status indicator in the Streamlit sidebar."""
+    st.sidebar.subheader("Database Status")
+    if db_status.get("connected"):
+        st.sidebar.success(f"🟢 {db_status['message']}")
+    elif db_status.get("status") == "unavailable":
+        st.sidebar.error(f"🔴 {db_status['message']}")
+    else:
+        st.sidebar.error(f"🔴 {db_status['message']}")
+
+    st.sidebar.caption(f"Database: `{db_status.get('database', 'autocare_db')}`")
+    if st.sidebar.button("Recheck Connection", use_container_width=True):
+        st.session_state["db_status"] = check_database_connection()
+        st.rerun()
+    st.sidebar.divider()
+
+
+def render_db_unavailable_banner(db_status):
+    """Display a user-friendly error view instead of crashing when DB is unavailable."""
+    st.title("🚗 AutoCare")
+    st.subheader("Vehicle Service Centre Management")
+    st.error(db_status["message"])
+    if db_status.get("details"):
+        st.info(db_status["details"])
+    st.markdown(
+        "Verify that PostgreSQL is running and `AUTOCARE_DB_PASSWORD` is configured "
+        "(either in `.env` or as an environment variable), then retry the connection."
+    )
+    if st.button("Retry Connection", type="primary"):
+        st.session_state["db_status"] = check_database_connection()
+        st.rerun()
+
+
+def render_login_page():
+    """Render the authentication gate for unauthenticated sessions."""
+    st.title("🚗 AutoCare")
+    st.subheader("Vehicle Service Centre Management — Sign In")
+
+    col_left, col_center, col_right = st.columns([1, 2, 1])
+    with col_center:
+        with st.form("login_form"):
+            username = st.text_input("Username")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Sign In", use_container_width=True)
+
+            if submitted:
+                try:
+                    user = authenticate_user(username, password)
+                    st.session_state["current_user"] = user
+                    st.rerun()
+                except ConnectionError as exc:
+                    st.session_state["db_status"] = check_database_connection()
+                    st.error(str(exc))
+                except Exception as exc:
+                    st.error(str(exc))
+
+
+def render_sidebar(current_user):
+    """Render sidebar account details, password change, logout, and navigation."""
+    st.sidebar.title("AutoCare Menu")
+    st.sidebar.markdown(
+        f"**{current_user['full_name']}**  \n"
+        f"`@{current_user['username']}` · Role: `{current_user['role']}`"
+    )
+
+    if st.sidebar.button("Logout", use_container_width=True):
+        st.session_state.pop("current_user", None)
+        st.session_state.pop("edit_customer", None)
+        st.session_state.pop("edit_user", None)
+        st.rerun()
+
+    with st.sidebar.expander("Change Password"):
+        with st.form("change_password_form", clear_on_submit=True):
+            current_pw = st.text_input("Current Password", type="password")
+            new_pw = st.text_input("New Password", type="password")
+            confirm_pw = st.text_input("Confirm New Password", type="password")
+            pw_submit = st.form_submit_button("Update Password")
+
+            if pw_submit:
+                if new_pw != confirm_pw:
+                    st.error("New passwords do not match.")
+                else:
+                    try:
+                        change_password(
+                            current_user["user_id"],
+                            current_pw,
+                            new_pw,
+                        )
+                        st.success("Password updated successfully!")
+                    except Exception as exc:
+                        st.error(str(exc))
+
+    menu_items = [
         "Dashboard",
         "Customers",
         "Vehicles",
@@ -35,9 +148,238 @@ page = st.sidebar.radio(
         "Mechanics",
         "Inventory",
         "Invoices",
-        "Reports"
+        "Reports",
     ]
-)
+    if is_admin(current_user):
+        menu_items.append("Users")
+
+    return st.sidebar.radio("Navigation", menu_items)
+
+
+def render_users_page(current_user):
+    """Render the Admin-only Users Management module."""
+    require_role(current_user, "ADMIN")
+
+    st.title("🔐 User Management")
+    st.write("Manage AutoCare staff and administrator accounts.")
+
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "➕ Add User",
+        "📋 View Users",
+        "✏️ Update User",
+        "🔑 Reset Password",
+        "⚙️ Status & Delete",
+    ])
+
+    with tab1:
+        st.subheader("Create New User")
+        with st.form("add_user_form", clear_on_submit=True):
+            username = st.text_input("Username")
+            full_name = st.text_input("Full Name")
+            email = st.text_input("Email (optional)")
+            role = st.selectbox("Role", ["STAFF", "ADMIN"])
+            password = st.text_input("Password", type="password")
+            confirm_password = st.text_input("Confirm Password", type="password")
+            is_active = st.checkbox("Active Account", value=True)
+            submit = st.form_submit_button("Create User")
+
+            if submit:
+                if password != confirm_password:
+                    st.error("Passwords do not match.")
+                else:
+                    try:
+                        user_id = create_user(
+                            username=username,
+                            password=password,
+                            full_name=full_name,
+                            email=email or None,
+                            role=role,
+                            is_active=is_active,
+                        )
+                        st.success(f"User created successfully! ID: {user_id}")
+                    except Exception as exc:
+                        st.error(str(exc))
+
+    with tab2:
+        st.subheader("All Users")
+        col_refresh, col_filter = st.columns([1, 3])
+        with col_refresh:
+            if st.button("Refresh Users"):
+                st.rerun()
+        with col_filter:
+            include_inactive = st.checkbox("Include inactive users", value=True)
+
+        try:
+            users = get_all_users(include_inactive=include_inactive)
+            if users:
+                st.dataframe(users, use_container_width=True)
+                st.success(f"Total Users: {len(users)}")
+            else:
+                st.info("No users found.")
+        except Exception as exc:
+            st.error(str(exc))
+
+    with tab3:
+        st.subheader("Update User Details")
+        user_id = st.number_input(
+            "Enter User ID",
+            min_value=1,
+            step=1,
+            key="update_user_id",
+        )
+
+        if st.button("Find User"):
+            try:
+                user = get_user_by_id(int(user_id))
+                if user:
+                    st.session_state["edit_user"] = user
+                else:
+                    st.session_state.pop("edit_user", None)
+                    st.warning("User not found.")
+            except Exception as exc:
+                st.error(str(exc))
+
+        user_to_edit = st.session_state.get("edit_user")
+        if user_to_edit and user_to_edit["user_id"] == user_id:
+            with st.form("update_user_form"):
+                st.text_input(
+                    "Username",
+                    value=user_to_edit["username"],
+                    disabled=True,
+                )
+                full_name = st.text_input(
+                    "Full Name",
+                    value=user_to_edit["full_name"] or "",
+                )
+                email = st.text_input(
+                    "Email",
+                    value=user_to_edit["email"] or "",
+                )
+                role_options = ["STAFF", "ADMIN"]
+                role = st.selectbox(
+                    "Role",
+                    role_options,
+                    index=role_options.index(user_to_edit["role"]),
+                )
+                is_active = st.checkbox(
+                    "Active Account",
+                    value=bool(user_to_edit["is_active"]),
+                )
+                update_submit = st.form_submit_button("Save Changes")
+
+                if update_submit:
+                    if (
+                        user_to_edit["user_id"] == current_user["user_id"]
+                        and (not is_active or role != "ADMIN")
+                    ):
+                        st.error(
+                            "You cannot deactivate or demote your own logged-in admin account."
+                        )
+                    else:
+                        try:
+                            updated = update_user(
+                                user_id=int(user_id),
+                                full_name=full_name,
+                                email=email or None,
+                                role=role,
+                                is_active=is_active,
+                            )
+                            st.session_state["edit_user"] = updated
+                            st.success("User updated successfully!")
+                        except Exception as exc:
+                            st.error(str(exc))
+
+    with tab4:
+        st.subheader("Reset User Password")
+        with st.form("reset_password_form", clear_on_submit=True):
+            reset_id = st.number_input(
+                "User ID",
+                min_value=1,
+                step=1,
+                key="reset_pw_user_id",
+            )
+            new_pw = st.text_input("New Password", type="password")
+            confirm_pw = st.text_input("Confirm New Password", type="password")
+            reset_submit = st.form_submit_button("Reset Password")
+
+            if reset_submit:
+                if new_pw != confirm_pw:
+                    st.error("Passwords do not match.")
+                else:
+                    try:
+                        reset_user_password(int(reset_id), new_pw)
+                        st.success(f"Password reset for user ID {int(reset_id)}.")
+                    except Exception as exc:
+                        st.error(str(exc))
+
+    with tab5:
+        st.subheader("Activate / Deactivate User")
+        status_id = st.number_input(
+            "User ID",
+            min_value=1,
+            step=1,
+            key="status_user_id",
+        )
+        col_act, col_deact = st.columns(2)
+        with col_act:
+            if st.button("Activate User", use_container_width=True):
+                try:
+                    updated = set_user_active_status(int(status_id), True)
+                    st.success(f"User {updated['username']} activated.")
+                except Exception as exc:
+                    st.error(str(exc))
+        with col_deact:
+            if st.button("Deactivate User", use_container_width=True):
+                if int(status_id) == current_user["user_id"]:
+                    st.error("You cannot deactivate your own logged-in account.")
+                else:
+                    try:
+                        updated = set_user_active_status(int(status_id), False)
+                        st.success(f"User {updated['username']} deactivated.")
+                    except Exception as exc:
+                        st.error(str(exc))
+
+        st.divider()
+        st.subheader("Delete User")
+        delete_id = st.number_input(
+            "User ID to Delete",
+            min_value=1,
+            step=1,
+            key="delete_user_id",
+        )
+        confirm_delete = st.checkbox(
+            "I confirm that I want to delete this user.",
+            key="confirm_delete_user",
+        )
+        if st.button("Delete User", type="primary"):
+            if not confirm_delete:
+                st.warning("Please confirm before deleting.")
+            elif int(delete_id) == current_user["user_id"]:
+                st.error("You cannot delete your own logged-in account.")
+            else:
+                try:
+                    delete_user(int(delete_id))
+                    st.success(f"User {int(delete_id)} deleted successfully!")
+                except Exception as exc:
+                    st.error(str(exc))
+
+
+db_status = ensure_database_connection()
+render_db_status_sidebar(db_status)
+
+if not db_status.get("connected"):
+    render_db_unavailable_banner(db_status)
+    st.stop()
+
+current_user = st.session_state.get("current_user")
+if not current_user:
+    render_login_page()
+    st.stop()
+
+st.title("🚗 AutoCare")
+st.subheader("Vehicle Service Centre Management")
+
+page = render_sidebar(current_user)
 
 if page == "Dashboard":
     st.title("Dashboard")
@@ -57,7 +399,7 @@ elif page == "Customers":
         "➕ Add Customer",
         "📋 View Customers",
         "✏️ Update Customer",
-        "🗑️ Delete Customer"
+        "🗑️ Delete Customer",
     ])
 
     # ADD CUSTOMER
@@ -104,9 +446,9 @@ elif page == "Customers":
                         3: "Email",
                         4: "Address",
                         5: "City",
-                        6: "Created At"
+                        6: "Created At",
                     },
-                    use_container_width=True
+                    use_container_width=True,
                 )
                 st.success(f"Total Customers: {len(customers)}")
             else:
@@ -123,7 +465,7 @@ elif page == "Customers":
             "Enter Customer ID",
             min_value=1,
             step=1,
-            key="update_id"
+            key="update_id",
         )
 
         if st.button("Find Customer"):
@@ -169,7 +511,7 @@ elif page == "Customers":
             "Customer ID to Delete",
             min_value=1,
             step=1,
-            key="delete_id"
+            key="delete_id",
         )
 
         confirm = st.checkbox(
@@ -361,3 +703,6 @@ elif page == "Invoices":
 
 elif page == "Reports":
     st.title("Service Reports")
+
+elif page == "Users":
+    render_users_page(current_user)

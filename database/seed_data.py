@@ -1,23 +1,8 @@
 
 import os
-import hashlib
-import secrets
 
 from database.db_connection import get_connection
-
-
-# Secure password hashing using Python's standard library
-def hash_password(password):
-    salt = secrets.token_hex(16)
-
-    hashed = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        260000
-    ).hex()
-
-    return f"pbkdf2_sha256$260000${salt}${hashed}"
+from utils.auth import hash_password
 
 
 def get_or_create_customer(cursor, customer):
