@@ -26,7 +26,16 @@ from services.vehicle_service import (
     get_vehicles_by_customer,
     update_vehicle,
 )
-from utils.auth import is_admin, require_role
+from utils.auth import is_admin, require_role 
+from services.job_service import (
+    create_job_card,
+    get_all_job_cards,
+    get_job_by_id,
+    get_jobs_by_vehicle,
+    update_job_status,
+    update_job_card,
+    VALID_JOB_STATUSES
+)
 
 
 st.set_page_config(
@@ -690,8 +699,160 @@ elif page == "Vehicles":
             else:
                 st.warning("Please confirm before deleting.")
 elif page == "Job Cards":
-    st.title("Job Card Management")
+    st.title("📝 Job Card Management")
+    st.write("Create and track vehicle service jobs.")
 
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "➕ Create Job",
+        "📋 View Jobs",
+        "🔄 Update Status",
+        "✏️ Edit Job"
+    ])
+
+    # CREATE JOB CARD
+    with tab1:
+        st.subheader("Create New Job Card")
+
+        with st.form("create_job_form"):
+            vehicle_id = st.number_input(
+                "Vehicle ID", min_value=1, step=1
+            )
+            complaint = st.text_area("Customer Complaint")
+            service = st.selectbox(
+                "Service Type",
+                ["General Service", "Repair", "Oil Change",
+                 "Engine Repair", "Brake Service", "Other"]
+            )
+            odometer = st.number_input(
+                "Odometer Reading", min_value=0, step=1
+            )
+            delivery = st.date_input("Expected Delivery Date")
+            notes = st.text_area("Additional Notes")
+
+            submit = st.form_submit_button("Create Job Card")
+
+            if submit:
+                try:
+                    result = create_job_card(
+                        int(vehicle_id),
+                        complaint,
+                        service,
+                        int(odometer),
+                        delivery,
+                        notes=notes
+                    )
+                    st.success(
+                        f"Job created! ID: {result[0]}, "
+                        f"Job Number: {result[1]}"
+                    )
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW JOB CARDS
+    with tab2:
+        st.subheader("All Job Cards")
+
+        try:
+            jobs = get_all_job_cards()
+
+            if jobs:
+                st.dataframe(
+                    jobs,
+                    use_container_width=True
+                )
+                st.success(f"Total Job Cards: {len(jobs)}")
+            else:
+                st.info("No job cards available.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # UPDATE JOB STATUS
+    with tab3:
+        st.subheader("Update Job Status")
+
+        job_id = st.number_input(
+            "Job ID", min_value=1, step=1,
+            key="status_job_id"
+        )
+
+        new_status = st.selectbox(
+            "Select New Status",
+            sorted(VALID_JOB_STATUSES)
+        )
+
+        if st.button("Update Status"):
+            try:
+                result = update_job_status(
+                    int(job_id), new_status
+                )
+                st.success(
+                    f"Job {result} status updated to {new_status}"
+                )
+            except Exception as e:
+                st.error(str(e))
+
+    # EDIT JOB DETAILS
+    with tab4:
+        st.subheader("Edit Job Card")
+
+        edit_id = st.number_input(
+            "Enter Job ID",
+            min_value=1, step=1,
+            key="edit_job_id"
+        )
+
+        if st.button("Find Job"):
+            try:
+                job = get_job_by_id(int(edit_id))
+                if job:
+                    st.session_state["edit_job"] = job
+                else:
+                    st.warning("Job card not found.")
+            except Exception as e:
+                st.error(str(e))
+
+        job = st.session_state.get("edit_job")
+
+        if job and job[0] == edit_id:
+            # job_cards column positions should be checked
+            st.info("Job card found. Enter the updated details.")
+
+            with st.form("edit_job_form"):
+                complaint = st.text_area(
+                    "Customer Complaint",
+                    value=job[4] or ""
+                )
+                service = st.text_input(
+                    "Service Type",
+                    value=job[5] or ""
+                )
+                odometer = st.number_input(
+                    "Odometer Reading",
+                    min_value=0,
+                    value=int(job[6] or 0)
+                )
+                delivery = st.date_input(
+                    "Expected Delivery Date"
+                )
+                notes = st.text_area("Notes")
+
+                save = st.form_submit_button("Save Changes")
+
+                if save:
+                    try:
+                        update_job_card(
+                            int(edit_id),
+                            complaint,
+                            service,
+                            int(odometer),
+                            delivery,
+                            notes
+                        )
+                        st.success("Job card updated!")
+                        st.session_state.pop("edit_job", None)
+                    except Exception as e:
+                        st.error(str(e))
 elif page == "Mechanics":
     st.title("Mechanic Management")
 
