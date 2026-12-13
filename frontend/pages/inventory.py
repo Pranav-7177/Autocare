@@ -1,12 +1,14 @@
-"""Inventory Management page."""
+"""Inventory Management page with Pandas tables, NumPy statistics, and Matplotlib stock chart."""
 
 import streamlit as st
 
+from frontend.components.cards import render_kpi_row
+from frontend.components.charts import render_inventory_stock_chart
 from frontend.components.navbar import render_page_header
 from frontend.components.notifications import render_status_badge, show_error, show_info, show_success
 from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import STOCK_MOVEMENT_TYPES
-from frontend.utils.helpers import format_records
+from frontend.utils.helpers import compute_inventory_stats, format_currency, records_to_dataframe
 from frontend.utils.session import get_current_user
 from services.inventory_service import (
     add_part,
@@ -29,12 +31,9 @@ def _compute_stock_status(part) -> str:
     return "IN_STOCK"
 
 
-def _format_parts(rows):
-    enriched = [
-        {**dict(p), "stock_status": _compute_stock_status(p)}
-        for p in rows
-    ]
-    return format_records(
+def _parts_to_df(rows):
+    enriched = [{**dict(p), "stock_status": _compute_stock_status(p)} for p in rows]
+    return records_to_dataframe(
         enriched,
         columns=(
             "part_id",
@@ -64,9 +63,9 @@ def _format_parts(rows):
 def render() -> None:
     """Render the Inventory Management page."""
     render_page_header(
-        "📦 Inventory Management",
-        subtitle="Manage spare parts and stock records",
-        breadcrumb="AutoCare / Inventory",
+        "Inventory",
+        subtitle="Manage spare parts stock levels, alerts, and valuations.",
+        breadcrumb="Navigation / Inventory",
     )
     current_user = get_current_user()
 
@@ -110,18 +109,40 @@ def render() -> None:
     with tab2:
         st.subheader("All Spare Parts")
         parts = get_all_parts()
-        formatted_parts = _format_parts(parts)
 
-        if render_searchable_table(
-            formatted_parts,
-            search_label="Search Spare Parts (Code, Name, Category, Supplier)",
-            search_key="inventory_table_search",
-            empty_message="No spare parts found.",
-        ) or parts:
-            st.subheader("Low Stock Parts")
+        if parts:
+            stats = compute_inventory_stats(parts)
+            render_kpi_row([
+                ("Total SKUs", stats["total_skus"]),
+                ("Total Units", stats["total_units"]),
+                ("Total Valuation", format_currency(stats["total_value"])),
+                ("Avg Unit Price", format_currency(stats["avg_unit_price"])),
+            ])
+
+            categories = sorted({(p["category"] or "Uncategorized") for p in parts})
+            selected_cat = st.selectbox("Filter by Category", ["ALL"] + categories, key="inv_cat_filter")
+            filtered_parts = (
+                parts
+                if selected_cat == "ALL"
+                else [p for p in parts if (p["category"] or "Uncategorized") == selected_cat]
+            )
+            df_parts = _parts_to_df(filtered_parts)
+            render_searchable_table(
+                df_parts,
+                search_label="Search Spare Parts (Code, Name, Category, Supplier)",
+                search_key="inventory_table_search",
+                empty_message="No spare parts found.",
+                sort_options=["Part Code", "Part Name", "Category", "In Stock"],
+            )
+
+            with st.expander("Inventory Stock Analysis Chart"):
+                chart_rows = [{**dict(p), "stock_status": _compute_stock_status(p)} for p in filtered_parts]
+                render_inventory_stock_chart(chart_rows)
+
+            st.subheader("Low Stock Alerts")
             low_stock = get_low_stock_parts()
             if low_stock:
-                render_table(_format_parts(low_stock))
+                render_table(_parts_to_df(low_stock))
                 for item in low_stock:
                     render_status_badge(
                         _compute_stock_status(item),
@@ -160,6 +181,8 @@ def render() -> None:
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
+        else:
+            show_info("No spare parts found.")
 
     with tab3:
         st.subheader("Update Spare Part")

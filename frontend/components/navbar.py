@@ -1,40 +1,36 @@
-"""Reusable top header and page title components."""
+"""Reusable page header component with title, subtitle, breadcrumb, and user profile badge."""
 
+from html import escape
 import streamlit as st
 
-from frontend.config import APP_ICON, APP_SUBTITLE, APP_TITLE, LOGO_PATH
+from frontend.utils.session import get_current_user
 
 
-def render_app_banner(current_user: dict | None = None) -> None:
-    """Render the main application banner at the top of authenticated views."""
-    col_brand, col_profile = st.columns([3, 1])
-    with col_brand:
-        if LOGO_PATH.is_file():
-            col_logo, col_text = st.columns([0.12, 0.88])
-            with col_logo:
-                st.image(str(LOGO_PATH), width=52)
-            with col_text:
-                st.title(f"{APP_ICON} {APP_TITLE}")
-                st.subheader(APP_SUBTITLE)
-        else:
-            st.title(f"{APP_ICON} {APP_TITLE}")
-            st.subheader(APP_SUBTITLE)
+def render_page_header(title: str, subtitle: str | None = None, breadcrumb: str | None = None) -> None:
+    """Render a prominent page heading, subtitle, breadcrumb, and current user badge."""
+    current_user = get_current_user()
+    col_title, col_profile = st.columns([3.2, 1])
+
+    with col_title:
+        if breadcrumb:
+            st.markdown(
+                f"<div class='autocare-breadcrumb'>{escape(breadcrumb)}</div>",
+                unsafe_allow_html=True,
+            )
+        st.title(title)
+        if subtitle:
+            st.markdown(
+                f"<div class='autocare-page-subtitle'>{escape(subtitle)}</div>",
+                unsafe_allow_html=True,
+            )
 
     with col_profile:
         if current_user:
             st.markdown(
                 f"<div class='autocare-user-pill'>"
-                f"<b>{current_user['full_name']}</b><br/>"
-                f"<code>@{current_user['username']}</code> · <code>{current_user['role']}</code>"
+                f"<b>{escape(str(current_user['full_name']))}</b><br/>"
+                f"<code>@{escape(str(current_user['username']))}</code> · "
+                f"<code>{escape(str(current_user['role']))}</code>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
-
-
-def render_page_header(title: str, subtitle: str | None = None, breadcrumb: str | None = None) -> None:
-    """Render a consistent page title, optional breadcrumb, and subtitle."""
-    if breadcrumb:
-        st.markdown(f"<div class='autocare-breadcrumb'>{breadcrumb}</div>", unsafe_allow_html=True)
-    st.title(title)
-    if subtitle:
-        st.write(subtitle)

@@ -3,18 +3,26 @@
 import streamlit as st
 
 from frontend.components.notifications import show_error
-from frontend.config import APP_ICON, APP_SUBTITLE, APP_TITLE
+from frontend.config import APP_SUBTITLE, APP_TITLE, LOGO_PATH
 from frontend.utils.session import refresh_database_connection, set_current_user
 from services.auth_service import authenticate_user
 
 
 def render() -> None:
     """Render the authentication gate for unauthenticated sessions."""
-    st.title(f"{APP_ICON} {APP_TITLE}")
-    st.subheader(f"{APP_SUBTITLE} — Sign In")
-
-    _, col_center, _ = st.columns([1, 2, 1])
+    col_left, col_center, col_right = st.columns([1, 2, 1])
     with col_center:
+        if LOGO_PATH.is_file():
+            c_img, c_txt = st.columns([0.16, 0.84])
+            with c_img:
+                st.image(str(LOGO_PATH), width=56)
+            with c_txt:
+                st.title(f"{APP_TITLE} Sign In")
+                st.caption(APP_SUBTITLE)
+        else:
+            st.title(f"{APP_TITLE} Sign In")
+            st.caption(APP_SUBTITLE)
+
         with st.form("login_form"):
             username = st.text_input("Username")
             password = st.text_input("Password", type="password")

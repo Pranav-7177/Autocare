@@ -1,4 +1,4 @@
-"""Session state management and database status caching helpers."""
+"""Session state management, navigation page registry, and DB status caching helpers."""
 
 import streamlit as st
 
@@ -49,5 +49,16 @@ def set_current_user(user: dict) -> None:
 def clear_user_session() -> None:
     """Clear authenticated user and cached edit records on logout."""
     st.session_state.pop("current_user", None)
+    st.session_state.pop("_autocare_nav_pages", None)
     for key in TRANSIENT_EDIT_KEYS:
         st.session_state.pop(key, None)
+
+
+def register_navigation_pages(pages_by_url: dict) -> None:
+    """Store registered st.Page objects keyed by url_path for cross-page navigation."""
+    st.session_state["_autocare_nav_pages"] = pages_by_url
+
+
+def get_navigation_page(url_path: str):
+    """Retrieve a registered st.Page object by its url_path, or None."""
+    return st.session_state.get("_autocare_nav_pages", {}).get(url_path)

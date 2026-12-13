@@ -50,9 +50,9 @@ def _format_inspections(rows):
 def render() -> None:
     """Render the Inspection Management page."""
     render_page_header(
-        "🔍 Inspection Management",
-        subtitle="Manage vehicle inspection records",
-        breadcrumb="AutoCare / Inspection",
+        "Inspections",
+        subtitle="Record and review vehicle inspection reports.",
+        breadcrumb="Navigation / Inspections",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([

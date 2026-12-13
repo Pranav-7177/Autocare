@@ -10,7 +10,8 @@ STYLES_PATH = ASSETS_DIR / "styles.css"
 LOGO_PATH = ASSETS_DIR / "logo.png"
 
 APP_TITLE = "AutoCare"
-APP_SUBTITLE = "Vehicle Service Centre Management"
+APP_SUBTITLE = "Vehicle Service Management"
+APP_PAGE_TITLE = "AutoCare – Vehicle Service Management"
 APP_ICON = "🚗"
 PAGE_LAYOUT = "wide"
 

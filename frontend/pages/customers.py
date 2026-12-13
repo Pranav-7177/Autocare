@@ -1,4 +1,4 @@
-"""Customer Management page."""
+"""Customer Management page with Pandas search/sort and profile cards."""
 
 import streamlit as st
 
@@ -6,7 +6,7 @@ from frontend.components.cards import render_detail_card
 from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error, show_success, show_warning
 from frontend.components.tables import render_searchable_table
-from frontend.utils.helpers import format_datetime, format_null, format_records
+from frontend.utils.helpers import format_datetime, format_null, records_to_dataframe
 from services.customer_service import (
     add_customer,
     delete_customer,
@@ -29,9 +29,9 @@ CUSTOMER_COLUMNS = (
 def render() -> None:
     """Render the Customer Management page."""
     render_page_header(
-        "👥 Customer Management",
-        subtitle="Manage all vehicle service centre customers.",
-        breadcrumb="AutoCare / Customers",
+        "Customers",
+        subtitle="Manage vehicle owners, contact details, and customer profiles.",
+        breadcrumb="Navigation / Customers",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([
@@ -65,19 +65,25 @@ def render() -> None:
 
         try:
             customers = get_all_customers()
-            formatted = format_records(
-                customers,
+            cities = sorted({(c[5] or "-") for c in customers if c[5]})
+            selected_city = st.selectbox("Filter by City", ["ALL"] + cities, key="customer_city_filter")
+            city_filtered = (
+                customers if selected_city == "ALL" else [c for c in customers if c[5] == selected_city]
+            )
+            df = records_to_dataframe(
+                city_filtered,
                 columns=CUSTOMER_COLUMNS,
                 labels={"customer_id": "Customer ID", "created_at": "Created At"},
                 datetime_fields=("created_at",),
             )
             filtered = render_searchable_table(
-                formatted,
+                df,
                 search_label="Search Customers (Name, Phone, Email, City)",
                 search_key="customer_table_search",
                 empty_message="No customers found.",
+                sort_options=["Customer ID", "Full Name", "City"],
             )
-            if filtered:
+            if not filtered.empty:
                 show_success(f"Showing {len(filtered)} of {len(customers)} Customers")
 
             if customers:

@@ -1,23 +1,153 @@
-/* AutoCare global styles — preserves Streamlit theme & responsive layout */
+/* AutoCare dark-theme visual system (#0B1120 / #151F32 / electric accents) */
+
+:root {
+    --ac-bg: #0B1120;
+    --ac-card: #151F32;
+    --ac-border: rgba(148, 163, 184, 0.18);
+    --ac-blue: #3B82F6;
+    --ac-cyan: #06B6D4;
+    --ac-purple: #8B5CF6;
+    --ac-emerald: #10B981;
+    --ac-orange: #F59E0B;
+    --ac-coral: #EF4444;
+    --ac-text: #F8FAFC;
+    --ac-muted: #94A3B8;
+}
+
+.stApp {
+    background-color: var(--ac-bg);
+    color: var(--ac-text);
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #0F172A;
+    border-right: 1px solid var(--ac-border);
+}
+
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+}
+
+h1, h2, h3 {
+    letter-spacing: -0.015em;
+}
 
 .autocare-breadcrumb {
-    font-size: 0.85rem;
-    opacity: 0.75;
-    margin-bottom: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--ac-cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+
+.autocare-page-subtitle {
+    font-size: 0.98rem;
+    color: var(--ac-muted);
+    margin-top: -0.35rem;
+    margin-bottom: 0.85rem;
+}
+
+.autocare-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.35rem 0.25rem 0.65rem 0.25rem;
+}
+
+.autocare-sidebar-title {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--ac-text);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.autocare-sidebar-sub {
+    font-size: 0.78rem;
+    color: var(--ac-cyan);
+    font-weight: 500;
+    margin-top: 0.1rem;
 }
 
 .autocare-user-pill {
     font-size: 0.85rem;
-    opacity: 0.85;
+    color: var(--ac-text);
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.14), rgba(6, 182, 212, 0.08));
+    border: 1px solid rgba(59, 130, 246, 0.28);
+    border-radius: 10px;
+    padding: 0.55rem 0.85rem;
     text-align: right;
-    padding-top: 0.5rem;
+    margin-top: 0.35rem;
 }
 
+/* Modern Gradient KPI Cards */
+.autocare-kpi-card {
+    border-radius: 14px;
+    padding: 1rem 1.15rem;
+    background: linear-gradient(145deg, #151F32 0%, #1B2840 100%);
+    border: 1px solid var(--ac-border);
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    margin-bottom: 0.45rem;
+    min-height: 124px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.autocare-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.5);
+}
+
+.autocare-kpi-blue { border-top: 3px solid var(--ac-blue); background: linear-gradient(145deg, #151F32 0%, rgba(59, 130, 246, 0.14) 100%); }
+.autocare-kpi-cyan { border-top: 3px solid var(--ac-cyan); background: linear-gradient(145deg, #151F32 0%, rgba(6, 182, 212, 0.14) 100%); }
+.autocare-kpi-purple { border-top: 3px solid var(--ac-purple); background: linear-gradient(145deg, #151F32 0%, rgba(139, 92, 246, 0.14) 100%); }
+.autocare-kpi-emerald { border-top: 3px solid var(--ac-emerald); background: linear-gradient(145deg, #151F32 0%, rgba(16, 185, 129, 0.14) 100%); }
+.autocare-kpi-orange { border-top: 3px solid var(--ac-orange); background: linear-gradient(145deg, #151F32 0%, rgba(245, 158, 11, 0.14) 100%); }
+.autocare-kpi-coral { border-top: 3px solid var(--ac-coral); background: linear-gradient(145deg, #151F32 0%, rgba(239, 68, 68, 0.14) 100%); }
+
+.autocare-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.35rem;
+}
+
+.autocare-kpi-label {
+    font-size: 0.8rem;
+    color: var(--ac-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.autocare-kpi-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.autocare-kpi-value {
+    font-size: 1.85rem;
+    font-weight: 700;
+    color: var(--ac-text);
+    line-height: 1.15;
+    margin-bottom: 0.25rem;
+}
+
+.autocare-kpi-sub {
+    font-size: 0.78rem;
+    color: var(--ac-muted);
+}
+
+/* Status Badges: Completed=Green, In Progress=Blue, Pending=Orange, Cancelled=Red, Inspection=Purple */
 .autocare-badge {
     display: inline-block;
-    padding: 0.2rem 0.65rem;
+    padding: 0.22rem 0.7rem;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 600;
     letter-spacing: 0.03em;
     line-height: 1.4;
@@ -25,52 +155,51 @@
 }
 
 .autocare-badge-green {
-    background-color: rgba(34, 197, 94, 0.16);
-    color: #4ade80;
-    border: 1px solid rgba(34, 197, 94, 0.45);
+    background-color: rgba(16, 185, 129, 0.16);
+    color: #34D399;
+    border: 1px solid rgba(16, 185, 129, 0.45);
 }
 
 .autocare-badge-blue {
     background-color: rgba(59, 130, 246, 0.16);
-    color: #60a5fa;
+    color: #60A5FA;
     border: 1px solid rgba(59, 130, 246, 0.45);
+}
+
+.autocare-badge-purple {
+    background-color: rgba(139, 92, 246, 0.18);
+    color: #A78BFA;
+    border: 1px solid rgba(139, 92, 246, 0.48);
 }
 
 .autocare-badge-amber {
     background-color: rgba(245, 158, 11, 0.16);
-    color: #fbbf24;
+    color: #FBBF24;
     border: 1px solid rgba(245, 158, 11, 0.45);
 }
 
 .autocare-badge-red {
     background-color: rgba(239, 68, 68, 0.16);
-    color: #f87171;
+    color: #F87171;
     border: 1px solid rgba(239, 68, 68, 0.45);
 }
 
 .autocare-badge-gray {
     background-color: rgba(148, 163, 184, 0.16);
-    color: #cbd5e1;
+    color: #CBD5E1;
     border: 1px solid rgba(148, 163, 184, 0.45);
-}
-
-.autocare-card {
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 10px;
-    padding: 1rem 1.15rem;
-    margin-bottom: 0.75rem;
-    background-color: rgba(148, 163, 184, 0.05);
 }
 
 .autocare-card-title {
     font-weight: 600;
-    font-size: 1rem;
-    margin-bottom: 0.5rem;
+    font-size: 1.02rem;
+    margin-bottom: 0.65rem;
+    color: var(--ac-text);
 }
 
 .autocare-kv-label {
-    font-size: 0.78rem;
-    opacity: 0.72;
+    font-size: 0.75rem;
+    color: var(--ac-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
@@ -78,12 +207,41 @@
 .autocare-kv-value {
     font-size: 0.96rem;
     font-weight: 500;
-    margin-bottom: 0.45rem;
+    color: var(--ac-text);
+    margin-bottom: 0.5rem;
 }
 
-.autocare-invoice-box {
-    border: 1px solid rgba(148, 163, 184, 0.3);
+/* Polished Buttons, Tabs & Containers */
+.stButton > button, .stDownloadButton > button {
+    border-radius: 9px;
+    font-weight: 600;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.stButton > button:hover, .stDownloadButton > button:hover {
+    transform: translateY(-1px);
+    border-color: var(--ac-blue);
+}
+
+div[data-baseweb="tab-list"] {
+    gap: 0.4rem;
+}
+
+button[data-baseweb="tab"] {
+    border-radius: 8px 8px 0 0;
+    padding: 0.45rem 0.9rem;
+    font-weight: 500;
+}
+
+div[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #151F32 0%, #19253B 100%);
+    border: 1px solid var(--ac-border);
     border-radius: 12px;
-    padding: 1.25rem;
-    background-color: rgba(148, 163, 184, 0.04);
+    padding: 0.85rem 1rem;
+}
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid var(--ac-border);
+    border-radius: 10px;
+    overflow: hidden;
 }

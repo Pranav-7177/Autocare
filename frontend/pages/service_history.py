@@ -24,9 +24,9 @@ from services.vehicle_service import get_all_vehicles
 def render() -> None:
     """Render the Service History lookup page."""
     render_page_header(
-        "📜 Service History",
-        subtitle="Inspect complete service, inspection, mechanic, parts, and billing history",
-        breadcrumb="AutoCare / Service History",
+        "Service History",
+        subtitle="Explore chronological vehicle, customer, and job card service timelines.",
+        breadcrumb="Navigation / Service History",
     )
 
     tab1, tab2, tab3 = st.tabs([

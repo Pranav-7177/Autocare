@@ -31,9 +31,9 @@ MECHANIC_COLUMNS = (
 def render() -> None:
     """Render the Mechanics Management page."""
     render_page_header(
-        "🔧 Mechanics Management",
-        subtitle="Manage your service centre mechanics",
-        breadcrumb="AutoCare / Mechanics",
+        "Mechanics",
+        subtitle="Manage workshop technicians, specializations, and availability.",
+        breadcrumb="Navigation / Mechanics",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([

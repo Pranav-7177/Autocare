@@ -1,13 +1,20 @@
-"""Estimate Management page."""
+"""Estimate Management page with Pandas tables and NumPy cost analytics."""
 
 import streamlit as st
 
-from frontend.components.cards import render_detail_card
+from frontend.components.cards import render_detail_card, render_kpi_row
 from frontend.components.navbar import render_page_header
 from frontend.components.notifications import render_status_badge, show_error, show_info, show_success
-from frontend.components.tables import render_table
+from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import ESTIMATE_STATUSES
-from frontend.utils.helpers import format_currency, format_date, format_datetime, format_null, format_records
+from frontend.utils.helpers import (
+    compute_numeric_stats,
+    format_currency,
+    format_date,
+    format_datetime,
+    format_null,
+    records_to_dataframe,
+)
 from services.estimate_service import (
     create_repair_estimate,
     delete_repair_estimate,
@@ -19,8 +26,8 @@ from services.estimate_service import (
 )
 
 
-def _format_estimates(rows):
-    return format_records(
+def _estimates_df(rows):
+    return records_to_dataframe(
         rows,
         labels={
             "estimate_id": "Estimate ID",
@@ -38,9 +45,9 @@ def _format_estimates(rows):
 def render() -> None:
     """Render the Estimate Management page."""
     render_page_header(
-        "💰 Estimate Management",
-        subtitle="Manage vehicle repair estimates",
-        breadcrumb="AutoCare / Estimates",
+        "Estimates",
+        subtitle="Prepare repair cost estimates and itemized breakdowns.",
+        breadcrumb="Navigation / Estimates",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([
@@ -81,7 +88,22 @@ def render() -> None:
     with tab2:
         st.subheader("All Repair Estimates")
         estimates = get_all_estimates()
-        if render_table(_format_estimates(estimates), empty_message="No estimates found."):
+        if estimates:
+            est_stats = compute_numeric_stats([e["total_estimated_cost"] for e in estimates])
+            render_kpi_row([
+                ("Total Estimates", est_stats["count"]),
+                ("Total Estimated Value", format_currency(est_stats["total"])),
+                ("Average Estimate", format_currency(est_stats["mean"])),
+                ("Highest Estimate", format_currency(est_stats["max"])),
+            ])
+
+            render_searchable_table(
+                _estimates_df(estimates),
+                search_label="Search Estimates (Estimate Number, Status)",
+                search_key="estimates_table_search",
+                sort_options=["Estimate ID", "Job ID", "Status"],
+            )
+
             with st.expander("Itemized Estimate Breakdown", expanded=True):
                 emap = {e["estimate_id"]: e for e in estimates}
                 selected_eid = st.selectbox(
@@ -121,7 +143,7 @@ def render() -> None:
             if st.button("Search Estimates"):
                 try:
                     records = get_estimates_by_job(int(search_job))
-                    render_table(_format_estimates(records), empty_message="No estimates found.")
+                    render_table(_estimates_df(records), empty_message="No estimates found.")
                 except Exception as exc:
                     show_error(str(exc))
 
@@ -143,6 +165,8 @@ def render() -> None:
                         show_error("Estimate not found.")
                 except Exception as exc:
                     show_error(str(exc))
+        else:
+            show_info("No estimates found.")
 
     with tab3:
         st.subheader("Update Estimate Details")

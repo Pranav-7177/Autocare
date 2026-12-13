@@ -53,9 +53,9 @@ def _format_assignment_rows(rows):
 def render() -> None:
     """Render the Mechanic Assignments Management page."""
     render_page_header(
-        "🛠️ Mechanic Assignments",
-        subtitle="Assign mechanics to job cards and track assignment progress",
-        breadcrumb="AutoCare / Assignments",
+        "Assignments",
+        subtitle="Assign mechanics to job cards and monitor task progress.",
+        breadcrumb="Navigation / Assignments",
     )
     current_user = get_current_user()
 

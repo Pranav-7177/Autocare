@@ -4,9 +4,10 @@ from html import escape
 import streamlit as st
 
 _GREEN_STATUSES = {
+    "COMPLETED",
+    "CLOSED",
     "PAID",
     "APPROVED",
-    "COMPLETED",
     "IN_STOCK",
     "IN STOCK",
     "AVAILABLE",
@@ -15,13 +16,16 @@ _GREEN_STATUSES = {
     "YES",
 }
 _BLUE_STATUSES = {
-    "OPEN",
     "IN_PROGRESS",
     "IN PROGRESS",
+    "OPEN",
     "ASSIGNED",
     "SENT",
     "DRAFT",
     "STAFF",
+}
+_PURPLE_STATUSES = {
+    "INSPECTION",
 }
 _AMBER_STATUSES = {
     "PENDING",
@@ -29,7 +33,6 @@ _AMBER_STATUSES = {
     "PARTIALLY PAID",
     "AWAITING_APPROVAL",
     "AWAITING APPROVAL",
-    "INSPECTION",
     "ESTIMATE_PENDING",
     "ESTIMATE PENDING",
     "WAITING_FOR_PARTS",
@@ -40,9 +43,9 @@ _AMBER_STATUSES = {
     "ADMIN",
 }
 _RED_STATUSES = {
+    "CANCELLED",
     "UNPAID",
     "FAILED",
-    "CANCELLED",
     "REJECTED",
     "OUT_OF_STOCK",
     "OUT OF STOCK",
@@ -61,6 +64,8 @@ def get_status_tone(status: str | None) -> str:
         return "green"
     if norm in _BLUE_STATUSES:
         return "blue"
+    if norm in _PURPLE_STATUSES:
+        return "purple"
     if norm in _AMBER_STATUSES:
         return "amber"
     if norm in _RED_STATUSES:

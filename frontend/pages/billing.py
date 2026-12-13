@@ -1,9 +1,9 @@
-"""Billing & Payments (Invoice Management) page."""
+"""Billing & Payments (Invoice Management) page with Pandas tables and NumPy totals."""
 
 from html import escape
 import streamlit as st
 
-from frontend.components.cards import render_detail_card
+from frontend.components.cards import render_detail_card, render_kpi_row
 from frontend.components.navbar import render_page_header
 from frontend.components.notifications import (
     render_status_badge,
@@ -12,14 +12,15 @@ from frontend.components.notifications import (
     show_success,
     status_badge_html,
 )
-from frontend.components.tables import render_table
+from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import PAYMENT_METHODS, PAYMENT_STATUSES
 from frontend.utils.helpers import (
+    compute_numeric_stats,
     format_currency,
     format_date,
     format_null,
-    format_records,
     generate_invoice_pdf,
+    records_to_dataframe,
 )
 from services.billing_service import (
     create_invoice,
@@ -36,8 +37,8 @@ from services.billing_service import (
 from services.service_history_service import get_job_service_details
 
 
-def _format_invoices(rows):
-    return format_records(
+def _invoices_df(rows):
+    return records_to_dataframe(
         rows,
         labels={
             "invoice_id": "Invoice ID",
@@ -51,8 +52,8 @@ def _format_invoices(rows):
     )
 
 
-def _format_payments(rows):
-    return format_records(
+def _payments_df(rows):
+    return records_to_dataframe(
         rows,
         labels={
             "payment_id": "Payment ID",
@@ -195,9 +196,9 @@ def render_invoice_details(invoice: dict, *, key_prefix: str = "inv") -> None:
 def render() -> None:
     """Render the Invoice & Billing Management page."""
     render_page_header(
-        "🧾 Invoice & Billing Management",
-        subtitle="Manage customer invoices and payments",
-        breadcrumb="AutoCare / Billing & Invoices",
+        "Billing & Invoices",
+        subtitle="Manage customer invoices, payments, printing, and PDF exports.",
+        breadcrumb="Navigation / Billing & Invoices",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([
@@ -241,7 +242,23 @@ def render() -> None:
         st.subheader("All Invoices")
         invoices = get_all_invoices()
 
-        if render_table(_format_invoices(invoices), empty_message="No invoices found."):
+        if invoices:
+            inv_stats = compute_numeric_stats([i["grand_total"] for i in invoices])
+            unpaid_cnt = sum(1 for i in invoices if i["payment_status"] == "UNPAID")
+            render_kpi_row([
+                ("Total Invoices", inv_stats["count"]),
+                ("Total Billed", format_currency(inv_stats["total"])),
+                ("Avg Invoice", format_currency(inv_stats["mean"])),
+                ("Unpaid Invoices", unpaid_cnt),
+            ])
+
+            render_searchable_table(
+                _invoices_df(invoices),
+                search_label="Search Invoices (Invoice Number, Job ID, Status)",
+                search_key="invoices_table_search",
+                sort_options=["Invoice ID", "Job ID", "Payment Status"],
+            )
+
             with st.expander("Detailed Invoice View & Export", expanded=True):
                 invoice_map = {i["invoice_id"]: i for i in invoices}
                 inspect_id = st.selectbox(
@@ -300,11 +317,11 @@ def render() -> None:
             st.subheader("Payment Records")
             if st.button("View All Payments"):
                 payments = get_all_payments()
-                render_table(_format_payments(payments), empty_message="No payments found.")
+                render_table(_payments_df(payments), empty_message="No payments found.")
 
             if st.button("View Payments for Selected Invoice"):
                 payments = get_payments_by_invoice(selected_invoice)
-                render_table(_format_payments(payments), empty_message="No payments found.")
+                render_table(_payments_df(payments), empty_message="No payments found.")
 
             st.divider()
             st.subheader("Update Payment Status")
@@ -324,6 +341,8 @@ def render() -> None:
                         st.rerun()
                     except Exception as exc:
                         show_error(str(exc))
+        else:
+            show_info("No invoices found.")
 
     with tab3:
         st.subheader("Update Invoice")

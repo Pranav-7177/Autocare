@@ -1,4 +1,4 @@
-"""Job Card Management page."""
+"""Job Card Management page with Pandas search/sort and status indicators."""
 
 import streamlit as st
 
@@ -13,7 +13,7 @@ from frontend.components.notifications import (
 )
 from frontend.components.tables import render_searchable_table
 from frontend.config import SERVICE_TYPES
-from frontend.utils.helpers import format_date, format_datetime, format_null, format_records
+from frontend.utils.helpers import format_date, format_datetime, format_null, records_to_dataframe
 from services.job_service import (
     VALID_JOB_STATUSES,
     create_job_card,
@@ -44,9 +44,9 @@ JOB_CARD_COLUMNS = (
 def render() -> None:
     """Render the Job Card Management page."""
     render_page_header(
-        "📝 Job Card Management",
-        subtitle="Create and track vehicle service jobs.",
-        breadcrumb="AutoCare / Job Cards",
+        "Job Cards",
+        subtitle="Create, track, and update vehicle service job cards.",
+        breadcrumb="Navigation / Job Cards",
     )
 
     tab1, tab2, tab3, tab4 = st.tabs([
@@ -93,7 +93,7 @@ def render() -> None:
             filtered_jobs = [
                 j for j in jobs if status_filter == "ALL" or j[7] == status_filter
             ]
-            formatted = format_records(
+            df = records_to_dataframe(
                 filtered_jobs,
                 columns=JOB_CARD_COLUMNS,
                 labels={
@@ -112,12 +112,13 @@ def render() -> None:
                 exclude_fields=("created_at", "updated_at"),
             )
             shown = render_searchable_table(
-                formatted,
+                df,
                 search_label="Search Job Cards (Job Number, Complaint, Service Type)",
                 search_key="job_cards_search",
                 empty_message="No job cards available.",
+                sort_options=["Job ID", "Job Number", "Status", "Service Type"],
             )
-            if shown:
+            if not shown.empty:
                 show_success(f"Total Job Cards Shown: {len(shown)}")
 
             if jobs:

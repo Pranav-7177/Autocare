@@ -1,12 +1,13 @@
-"""Admin-only User Management page."""
+"""Admin-only User Management page with role and account-status indicators."""
 
 import streamlit as st
 
+from frontend.components.cards import render_kpi_row
 from frontend.components.navbar import render_page_header
-from frontend.components.notifications import show_error, show_success, show_warning
-from frontend.components.tables import render_table
+from frontend.components.notifications import render_status_badge, show_error, show_success, show_warning
+from frontend.components.tables import render_searchable_table
 from frontend.config import USER_ROLES
-from frontend.utils.helpers import format_records
+from frontend.utils.helpers import records_to_dataframe
 from frontend.utils.session import get_current_user
 from frontend.utils.validators import passwords_match
 from services.user_service import (
@@ -28,9 +29,9 @@ def render(current_user: dict | None = None) -> None:
     require_role(current_user, "ADMIN")
 
     render_page_header(
-        "🔐 User Management",
-        subtitle="Manage AutoCare staff and administrator accounts.",
-        breadcrumb="AutoCare / Users",
+        "User Management",
+        subtitle="Manage staff and administrator accounts, roles, and access.",
+        breadcrumb="Navigation / User Management",
     )
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -83,7 +84,17 @@ def render(current_user: dict | None = None) -> None:
 
         try:
             users = get_all_users(include_inactive=include_inactive)
-            formatted_users = format_records(
+            if users:
+                admins_count = sum(1 for u in users if u["role"] == "ADMIN")
+                active_count = sum(1 for u in users if u["is_active"])
+                render_kpi_row([
+                    ("Total Users", len(users)),
+                    ("Active Accounts", active_count),
+                    ("Administrators", admins_count),
+                    ("Staff Accounts", len(users) - admins_count),
+                ])
+
+            df_users = records_to_dataframe(
                 users,
                 labels={"user_id": "User ID", "is_active": "Status", "created_at": "Created At"},
                 bool_fields=("is_active",),
@@ -91,8 +102,26 @@ def render(current_user: dict | None = None) -> None:
                 datetime_fields=("created_at",),
                 status_fields=("role",),
             )
-            if render_table(formatted_users, empty_message="No users found."):
-                show_success(f"Total Users: {len(users)}")
+            filtered_users = render_searchable_table(
+                df_users,
+                search_label="Search Users (Username, Name, Email, Role)",
+                search_key="users_table_search",
+                empty_message="No users found.",
+                sort_options=["User ID", "Username", "Role", "Status"],
+            )
+            if not filtered_users.empty:
+                show_success(f"Total Users Shown: {len(filtered_users)}")
+
+            if users:
+                with st.expander("User Role & Account Status Badges"):
+                    for u in users:
+                        col_u, col_r, col_s = st.columns([2, 1, 1])
+                        with col_u:
+                            st.write(f"**{u['full_name']}** (`@{u['username']}`)")
+                        with col_r:
+                            render_status_badge(u["role"], label="Role")
+                        with col_s:
+                            render_status_badge("ACTIVE" if u["is_active"] else "INACTIVE", label="Account")
         except Exception as exc:
             show_error(str(exc))
 
