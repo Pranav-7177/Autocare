@@ -31,7 +31,6 @@ from services.reports_service import (
     get_job_status_report,
     get_mechanic_performance_report,
     get_monthly_revenue_report,
-    get_parts_consumption_summary,
     get_popular_services_report,
     get_revenue_report,
 )
@@ -205,6 +204,8 @@ def render() -> None:
                     show_success("All parts have sufficient stock.")
 
             st.subheader("Parts Consumption Analysis")
+            from services.reports_service import get_parts_consumption_summary
+
             parts_usage_df = parts_consumption_to_dataframe(get_parts_consumption_summary())
             if not parts_usage_df.empty:
                 display_usage = parts_usage_df.copy()
