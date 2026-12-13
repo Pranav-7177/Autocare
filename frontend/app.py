@@ -15,7 +15,6 @@ import streamlit as st
 
 from frontend.components.sidebar import (
     build_navigation_pages,
-    render_db_status_sidebar,
     render_db_unavailable_banner,
     render_sidebar_account,
     render_sidebar_branding,
@@ -66,13 +65,11 @@ if not db_status.get("connected"):
         [st.Page(lambda: render_db_unavailable_banner(db_status), title="Database Unavailable", url_path="autocare_db_error")],
         position="hidden",
     )
-    render_db_status_sidebar(db_status)
 elif not current_user:
     current_page = st.navigation(
         [st.Page(login.render, title="Sign In", url_path="autocare_login")],
         position="hidden",
     )
-    render_db_status_sidebar(db_status)
 else:
     page_specs = [
         ("Dashboard", "🏠", "autocare_dashboard", dashboard.render),
@@ -97,6 +94,5 @@ else:
 
     render_sidebar_navigation(nav_pages)
     render_sidebar_account(current_user)
-    render_db_status_sidebar(db_status)
 
 current_page.run()

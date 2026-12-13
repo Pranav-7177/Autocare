@@ -1,4 +1,4 @@
-"""Sidebar components for AutoCare branding, navigation, user session, password updates, and DB status."""
+"""Sidebar components for AutoCare branding, navigation, user session, password updates, and DB fallback."""
 
 from base64 import b64encode
 from html import escape
@@ -48,20 +48,6 @@ def render_sidebar_navigation(nav_pages: list) -> None:
     st.sidebar.divider()
 
 
-def render_db_status_sidebar(db_status: dict) -> None:
-    """Display the PostgreSQL connection status indicator in the Streamlit sidebar."""
-    st.sidebar.subheader("Database Status")
-    if db_status.get("connected"):
-        st.sidebar.success(f"🟢 {db_status['message']}")
-    else:
-        st.sidebar.error(f"🔴 {db_status['message']}")
-
-    st.sidebar.caption(f"Database: `{db_status.get('database', 'autocare_db')}`")
-    if st.sidebar.button("Recheck Connection", width="stretch"):
-        refresh_database_connection()
-        st.rerun()
-
-
 def render_db_unavailable_banner(db_status: dict) -> None:
     """Display a user-friendly error view instead of crashing when DB is unavailable."""
     st.title("Database Unavailable")
@@ -108,7 +94,6 @@ def render_sidebar_account(current_user: dict) -> None:
                         st.success("Password updated successfully!")
                     except Exception as exc:
                         st.error(str(exc))
-    st.sidebar.divider()
 
 
 def build_navigation_pages(page_specs: list[tuple[str, str, str, object]]) -> list:
