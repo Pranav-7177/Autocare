@@ -52,7 +52,15 @@ from services.inspection_service import (
     update_inspection,
     delete_inspection
 )
-
+from services.estimate_service import (
+    create_repair_estimate,
+    get_all_estimates,
+    get_estimate_by_id,
+    get_estimates_by_job,
+    update_repair_estimate,
+    update_estimate_status,
+    delete_repair_estimate
+)
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
@@ -1191,6 +1199,260 @@ elif page == "Inspection":
 
         else:
             st.info("No inspections available.")
+elif page == "Estimates":
+    st.title("💰 Estimate Management")
+    st.write("Manage vehicle repair estimates")
+
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Add Estimate",
+        "View Estimates",
+        "Update Estimate",
+        "Delete Estimate"
+    ])
+
+    # ADD ESTIMATE
+    with tab1:
+        st.subheader("Create New Estimate")
+
+        with st.form("add_estimate_form"):
+            job_id = st.number_input(
+                "Job ID", min_value=1, step=1
+            )
+
+            labour_cost = st.number_input(
+                "Labour Cost", min_value=0.0
+            )
+            parts_cost = st.number_input(
+                "Parts Cost", min_value=0.0
+            )
+            other_charges = st.number_input(
+                "Other Charges", min_value=0.0
+            )
+            tax_amount = st.number_input(
+                "Tax Amount", min_value=0.0
+            )
+
+            valid_until = st.date_input("Valid Until")
+            notes = st.text_area("Notes")
+
+            submitted = st.form_submit_button("Create Estimate")
+
+            if submitted:
+                try:
+                    estimate_id = create_repair_estimate(
+                        job_id=int(job_id),
+                        labour_cost=labour_cost,
+                        parts_cost=parts_cost,
+                        other_charges=other_charges,
+                        tax_amount=tax_amount,
+                        valid_until=valid_until,
+                        notes=notes or None
+                    )
+
+                    st.success(
+                        f"Estimate created! ID: {estimate_id}"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW ESTIMATES
+    with tab2:
+        st.subheader("All Repair Estimates")
+
+        estimates = get_all_estimates()
+
+        if estimates:
+            st.dataframe(
+                estimates,
+                use_container_width=True
+            )
+
+            search_job = st.number_input(
+                "Search by Job ID",
+                min_value=1,
+                step=1,
+                key="estimate_job_search"
+            )
+
+            if st.button("Search Estimates"):
+                try:
+                    records = get_estimates_by_job(
+                        int(search_job)
+                    )
+
+                    if records:
+                        st.dataframe(
+                            records,
+                            use_container_width=True
+                        )
+                    else:
+                        st.info("No estimates found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+            st.subheader("Update Estimate Status")
+
+            estimate_ids = [
+                e["estimate_id"] for e in estimates
+            ]
+
+            status_id = st.selectbox(
+                "Select Estimate ID",
+                estimate_ids,
+                key="status_estimate_id"
+            )
+
+            new_status = st.selectbox(
+                "New Status",
+                ["DRAFT", "SENT", "APPROVED", "REJECTED", "REVISED"]
+            )
+
+            if st.button("Update Status"):
+                try:
+                    result = update_estimate_status(
+                        status_id, new_status
+                    )
+
+                    if result:
+                        st.success("Estimate status updated!")
+                        st.rerun()
+                    else:
+                        st.error("Estimate not found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No estimates found.")
+
+    # UPDATE ESTIMATE
+    with tab3:
+        st.subheader("Update Estimate Details")
+
+        estimates = get_all_estimates()
+
+        if estimates:
+            estimate_ids = [
+                e["estimate_id"] for e in estimates
+            ]
+
+            selected_id = st.selectbox(
+                "Select Estimate ID",
+                estimate_ids,
+                key="update_estimate_id"
+            )
+
+            record = get_estimate_by_id(selected_id)
+
+            if record:
+                with st.form("update_estimate_form"):
+
+                    labour_cost = st.number_input(
+                        "Labour Cost",
+                        min_value=0.0,
+                        value=float(record["labour_cost"])
+                    )
+
+                    parts_cost = st.number_input(
+                        "Parts Cost",
+                        min_value=0.0,
+                        value=float(record["parts_cost"])
+                    )
+
+                    other_charges = st.number_input(
+                        "Other Charges",
+                        min_value=0.0,
+                        value=float(record["other_charges"])
+                    )
+
+                    tax_amount = st.number_input(
+                        "Tax Amount",
+                        min_value=0.0,
+                        value=float(record["tax_amount"])
+                    )
+
+                    valid_until = st.date_input(
+                        "Valid Until",
+                        value=record["valid_until"]
+                    )
+
+                    notes = st.text_area(
+                        "Notes",
+                        value=record["notes"] or ""
+                    )
+
+                    submitted = st.form_submit_button(
+                        "Update Estimate"
+                    )
+
+                    if submitted:
+                        try:
+                            result = update_repair_estimate(
+                                estimate_id=selected_id,
+                                labour_cost=labour_cost,
+                                parts_cost=parts_cost,
+                                other_charges=other_charges,
+                                tax_amount=tax_amount,
+                                valid_until=valid_until,
+                                notes=notes or None
+                            )
+
+                            if result:
+                                st.success(
+                                    "Estimate updated successfully!"
+                                )
+                                st.rerun()
+                            else:
+                                st.error("Estimate not found.")
+
+                        except Exception as e:
+                            st.error(str(e))
+
+        else:
+            st.info("No estimates available.")
+
+    # DELETE ESTIMATE
+    with tab4:
+        st.subheader("Delete Estimate")
+
+        estimates = get_all_estimates()
+
+        if estimates:
+            estimate_ids = [
+                e["estimate_id"] for e in estimates
+            ]
+
+            delete_id = st.selectbox(
+                "Select Estimate ID",
+                estimate_ids,
+                key="delete_estimate"
+            )
+
+            confirm = st.checkbox("Confirm deletion")
+
+            if st.button(
+                "Delete Estimate",
+                disabled=not confirm
+            ):
+                try:
+                    result = delete_repair_estimate(delete_id)
+
+                    if result:
+                        st.success(
+                            "Estimate deleted successfully!"
+                        )
+                        st.rerun()
+                    else:
+                        st.error("Estimate not found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No estimates available.")
 
 elif page == "Inventory":
     st.title("Spare Parts Inventory")
