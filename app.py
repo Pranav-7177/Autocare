@@ -82,6 +82,16 @@ from services.billing_service import (
     get_payments_by_invoice,
     get_all_payments
 )
+from services.report_service import (
+    get_dashboard_summary,
+    get_job_status_report,
+    get_revenue_report,
+    get_monthly_revenue_report,
+    get_mechanic_performance_report,
+    get_inventory_report,
+    get_popular_services_report,
+    get_customer_report
+)
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
@@ -2080,7 +2090,246 @@ elif page == "Invoices":
         else:
             st.info("No invoices available.")
 elif page == "Reports":
-    st.title("Service Reports")
+    st.title("📊 Reports & Analytics")
+    st.write("View service centre performance and business reports")
+
+    # DASHBOARD SUMMARY
+    st.subheader("Dashboard Overview")
+
+    try:
+        summary = get_dashboard_summary()
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric("Customers", summary["total_customers"])
+        col2.metric("Vehicles", summary["total_vehicles"])
+        col3.metric("Mechanics", summary["total_mechanics"])
+        col4.metric("Total Jobs", summary["total_jobs"])
+
+        col5, col6, col7, col8 = st.columns(4)
+
+        col5.metric("Spare Parts", summary["total_parts"])
+        col6.metric("Invoices", summary["total_invoices"])
+        col7.metric("Revenue", f"₹{summary['total_revenue']}")
+        col8.metric("Low Stock Parts", summary["low_stock_parts"])
+
+    except Exception as e:
+        st.error(f"Dashboard error: {e}")
+
+    st.divider()
+
+    # REPORT TABS
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
+        "Job Status",
+        "Revenue",
+        "Mechanic Performance",
+        "Inventory",
+        "Popular Services",
+        "Customers",
+        "Monthly Revenue"
+    ])
+
+    # JOB STATUS REPORT
+    with tab1:
+        st.subheader("Job Status Report")
+
+        try:
+            job_report = get_job_status_report()
+
+            if job_report:
+                st.dataframe(
+                    job_report,
+                    use_container_width=True
+                )
+
+                chart_data = {
+                    row["job_status"]: row["total_jobs"]
+                    for row in job_report
+                }
+
+                st.bar_chart(chart_data)
+
+            else:
+                st.info("No job records found.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # REVENUE REPORT
+    with tab2:
+        st.subheader("Revenue Report")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            start_date = st.date_input(
+                "Start Date",
+                key="revenue_start_date"
+            )
+
+        with col2:
+            end_date = st.date_input(
+                "End Date",
+                key="revenue_end_date"
+            )
+
+        if st.button("Generate Revenue Report"):
+            try:
+                revenue = get_revenue_report(
+                    start_date,
+                    end_date
+                )
+
+                if revenue:
+                    col1, col2, col3 = st.columns(3)
+
+                    col1.metric(
+                        "Total Revenue",
+                        f"₹{revenue['total_revenue']}"
+                    )
+
+                    col2.metric(
+                        "Transactions",
+                        revenue["total_transactions"]
+                    )
+
+                    col3.metric(
+                        "Invoices Paid",
+                        revenue["invoices_paid"]
+                    )
+
+                else:
+                    st.info("No revenue records found.")
+
+            except Exception as e:
+                st.error(str(e))
+
+    # MECHANIC PERFORMANCE REPORT
+    with tab3:
+        st.subheader("Mechanic Performance")
+
+        try:
+            mechanic_report = get_mechanic_performance_report()
+
+            if mechanic_report:
+                st.dataframe(
+                    mechanic_report,
+                    use_container_width=True
+                )
+
+                st.bar_chart({
+                    row["mechanic_name"]: row["completed_jobs"]
+                    for row in mechanic_report
+                })
+
+            else:
+                st.info("No mechanic records found.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # INVENTORY REPORT
+    with tab4:
+        st.subheader("Inventory Report")
+
+        try:
+            inventory_report = get_inventory_report()
+
+            if inventory_report:
+                st.dataframe(
+                    inventory_report,
+                    use_container_width=True
+                )
+
+                low_stock = [
+                    item for item in inventory_report
+                    if item["stock_status"] in [
+                        "LOW_STOCK", "OUT_OF_STOCK"
+                    ]
+                ]
+
+                st.subheader("Low Stock Items")
+
+                if low_stock:
+                    st.dataframe(
+                        low_stock,
+                        use_container_width=True
+                    )
+                else:
+                    st.success("All parts have sufficient stock.")
+
+            else:
+                st.info("No inventory records found.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # POPULAR SERVICES REPORT
+    with tab5:
+        st.subheader("Popular Services")
+
+        try:
+            services = get_popular_services_report()
+
+            if services:
+                st.dataframe(
+                    services,
+                    use_container_width=True
+                )
+
+                st.bar_chart({
+                    row["service_type"]: row["total_jobs"]
+                    for row in services
+                })
+
+            else:
+                st.info("No service records found.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # CUSTOMER REPORT
+    with tab6:
+        st.subheader("Customer Report")
+
+        try:
+            customers = get_customer_report()
+
+            if customers:
+                st.dataframe(
+                    customers,
+                    use_container_width=True
+                )
+
+            else:
+                st.info("No customer records found.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # MONTHLY REVENUE REPORT
+    with tab7:
+        st.subheader("Monthly Revenue Analysis")
+
+        try:
+            monthly_report = get_monthly_revenue_report()
+
+            if monthly_report:
+                st.dataframe(
+                    monthly_report,
+                    use_container_width=True
+                )
+
+                st.line_chart({
+                    row["revenue_month"]: row["total_revenue"]
+                    for row in monthly_report
+                })
+
+            else:
+                st.info("No monthly revenue records found.")
+
+        except Exception as e:
+            st.error(str(e))
 
 elif page == "Users":
     render_users_page(current_user)
