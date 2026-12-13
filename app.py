@@ -44,6 +44,14 @@ from services.mechanic_service import (
     delete_mechanic,
     update_mechanic_availability
 )
+from services.inspection_service import (
+    create_inspection,
+    get_all_inspections,
+    get_inspection_by_id,
+    get_inspections_by_job,
+    update_inspection,
+    delete_inspection
+)
 
 st.set_page_config(
     page_title="AutoCare",
@@ -989,6 +997,200 @@ elif page == "Mechanics":
                     st.error(str(e))
         else:
             st.info("No mechanics available.")
+elif page == "Inspection":
+    st.title("🔍 Inspection Management")
+    st.write("Manage vehicle inspection records")
+
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Add Inspection",
+        "View Inspections",
+        "Update Inspection",
+        "Delete Inspection"
+    ])
+
+    # ADD INSPECTION
+    with tab1:
+        st.subheader("Create New Inspection")
+
+        with st.form("add_inspection_form"):
+            job_id = st.number_input(
+                "Job ID", min_value=1, step=1
+            )
+            inspected_by = st.text_input("Inspected By")
+
+            engine = st.text_input("Engine Condition")
+            brake = st.text_input("Brake Condition")
+            tyre = st.text_input("Tyre Condition")
+            battery = st.text_input("Battery Condition")
+            oil = st.text_input("Oil Condition")
+            electrical = st.text_input("Electrical Condition")
+
+            findings = st.text_area("Additional Findings")
+            repairs = st.text_area("Recommended Repairs")
+            remarks = st.text_area("Remarks")
+
+            submitted = st.form_submit_button("Create Inspection")
+
+            if submitted:
+                try:
+                    inspection_id = create_inspection(
+                        job_id=int(job_id),
+                        inspected_by=inspected_by or None,
+                        engine_condition=engine or None,
+                        brake_condition=brake or None,
+                        tyre_condition=tyre or None,
+                        battery_condition=battery or None,
+                        oil_condition=oil or None,
+                        electrical_condition=electrical or None,
+                        additional_findings=findings or None,
+                        recommended_repairs=repairs or None,
+                        remarks=remarks or None
+                    )
+
+                    st.success(
+                        f"Inspection created! ID: {inspection_id}"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW INSPECTIONS
+    with tab2:
+        st.subheader("All Inspection Records")
+
+        inspections = get_all_inspections()
+
+        if inspections:
+            st.dataframe(
+                inspections,
+                use_container_width=True
+            )
+
+            search_job = st.number_input(
+                "Search Inspections by Job ID",
+                min_value=1,
+                step=1,
+                key="inspection_job_search"
+            )
+
+            if st.button("Search by Job ID"):
+                try:
+                    records = get_inspections_by_job(
+                        int(search_job)
+                    )
+
+                    if records:
+                        st.dataframe(
+                            records,
+                            use_container_width=True
+                        )
+                    else:
+                        st.info("No inspections found for this job.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No inspections found.")
+
+    # UPDATE INSPECTION
+    with tab3:
+        st.subheader("Update Inspection")
+
+        inspections = get_all_inspections()
+
+        if inspections:
+            inspection_ids = [i[0] for i in inspections]
+
+            selected_id = st.selectbox(
+                "Select Inspection ID",
+                inspection_ids
+            )
+
+            record = get_inspection_by_id(selected_id)
+
+            if record:
+                with st.form("update_inspection_form"):
+
+                    engine = st.text_input("Engine Condition")
+                    brake = st.text_input("Brake Condition")
+                    tyre = st.text_input("Tyre Condition")
+                    battery = st.text_input("Battery Condition")
+                    oil = st.text_input("Oil Condition")
+                    electrical = st.text_input("Electrical Condition")
+
+                    findings = st.text_area("Additional Findings")
+                    repairs = st.text_area("Recommended Repairs")
+                    remarks = st.text_area("Remarks")
+
+                    submitted = st.form_submit_button(
+                        "Update Inspection"
+                    )
+
+                    if submitted:
+                        try:
+                            update_inspection(
+                                inspection_id=selected_id,
+                                engine_condition=engine or None,
+                                brake_condition=brake or None,
+                                tyre_condition=tyre or None,
+                                battery_condition=battery or None,
+                                oil_condition=oil or None,
+                                electrical_condition=electrical or None,
+                                additional_findings=findings or None,
+                                recommended_repairs=repairs or None,
+                                remarks=remarks or None
+                            )
+
+                            st.success(
+                                "Inspection updated successfully!"
+                            )
+                            st.rerun()
+
+                        except Exception as e:
+                            st.error(str(e))
+
+        else:
+            st.info("No inspections available.")
+
+    # DELETE INSPECTION
+    with tab4:
+        st.subheader("Delete Inspection")
+
+        inspections = get_all_inspections()
+
+        if inspections:
+            inspection_ids = [i[0] for i in inspections]
+
+            delete_id = st.selectbox(
+                "Select Inspection ID",
+                inspection_ids,
+                key="delete_inspection"
+            )
+
+            confirm = st.checkbox(
+                "Confirm deletion",
+                key="confirm_inspection_delete"
+            )
+
+            if st.button(
+                "Delete Inspection",
+                disabled=not confirm
+            ):
+                try:
+                    delete_inspection(delete_id)
+
+                    st.success(
+                        "Inspection deleted successfully!"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No inspections available.")
 
 elif page == "Inventory":
     st.title("Spare Parts Inventory")
