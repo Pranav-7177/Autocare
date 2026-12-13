@@ -61,6 +61,15 @@ from services.estimate_service import (
     update_estimate_status,
     delete_repair_estimate
 )
+from services.inventory_service import (
+    add_part,
+    get_all_parts,
+    get_part_by_id,
+    update_part,
+    delete_part,
+    update_stock_quantity,
+    get_low_stock_parts
+)
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
@@ -1455,8 +1464,260 @@ elif page == "Estimates":
             st.info("No estimates available.")
 
 elif page == "Inventory":
-    st.title("Spare Parts Inventory")
+    st.title("📦 Inventory Management")
+    st.write("Manage spare parts and stock records")
 
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Add Part",
+        "View Inventory",
+        "Update Part",
+        "Delete Part"
+    ])
+
+    # ADD PART
+    with tab1:
+        st.subheader("Add New Spare Part")
+
+        with st.form("add_part_form"):
+            part_name = st.text_input("Part Name")
+            part_code = st.text_input("Part Code")
+            unit_price = st.number_input(
+                "Unit Price", min_value=0.0
+            )
+            category = st.text_input("Category")
+            description = st.text_area("Description")
+            stock_quantity = st.number_input(
+                "Initial Stock Quantity", min_value=0, step=1
+            )
+            minimum_stock = st.number_input(
+                "Minimum Stock Level", min_value=0, step=1
+            )
+            supplier_name = st.text_input("Supplier Name")
+
+            submitted = st.form_submit_button("Add Part")
+
+            if submitted:
+                try:
+                    part_id = add_part(
+                        part_name=part_name,
+                        part_code=part_code,
+                        unit_price=unit_price,
+                        category=category or None,
+                        description=description or None,
+                        stock_quantity=int(stock_quantity),
+                        minimum_stock=int(minimum_stock),
+                        supplier_name=supplier_name or None
+                    )
+
+                    st.success(f"Part added successfully! ID: {part_id}")
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW INVENTORY
+    with tab2:
+        st.subheader("All Spare Parts")
+
+        parts = get_all_parts()
+
+        if parts:
+            st.dataframe(
+                parts,
+                use_container_width=True
+            )
+
+            st.subheader("Low Stock Parts")
+
+            low_stock = get_low_stock_parts()
+
+            if low_stock:
+                st.dataframe(
+                    low_stock,
+                    use_container_width=True
+                )
+            else:
+                st.success("No low stock items.")
+
+            st.divider()
+
+            st.subheader("Update Stock Quantity")
+
+            part_ids = [p["part_id"] for p in parts]
+
+            selected_part = st.selectbox(
+                "Select Part ID",
+                part_ids,
+                key="stock_part_id"
+            )
+
+            movement_type = st.selectbox(
+                "Movement Type",
+                ["IN", "OUT", "ADJUSTMENT"]
+            )
+
+            quantity = st.number_input(
+                "Quantity",
+                min_value=1,
+                step=1,
+                key="stock_quantity"
+            )
+
+            remarks = st.text_area(
+                "Stock Remarks",
+                key="stock_remarks"
+            )
+
+            performed_by = st.text_input(
+                "Performed By"
+            )
+
+            if st.button("Update Stock"):
+                try:
+                    new_stock = update_stock_quantity(
+                        part_id=selected_part,
+                        movement_type=movement_type,
+                        quantity=int(quantity),
+                        remarks=remarks or None,
+                        performed_by=performed_by or None
+                    )
+
+                    st.success(
+                        f"Stock updated! Current Quantity: {new_stock}"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No spare parts found.")
+
+    # UPDATE PART
+    with tab3:
+        st.subheader("Update Spare Part")
+
+        parts = get_all_parts()
+
+        if parts:
+            part_ids = [p["part_id"] for p in parts]
+
+            selected_id = st.selectbox(
+                "Select Part ID",
+                part_ids,
+                key="update_part_id"
+            )
+
+            record = get_part_by_id(selected_id)
+
+            if record:
+                with st.form("update_part_form"):
+
+                    part_name = st.text_input(
+                        "Part Name",
+                        value=record["part_name"]
+                    )
+
+                    part_code = st.text_input(
+                        "Part Code",
+                        value=record["part_code"]
+                    )
+
+                    unit_price = st.number_input(
+                        "Unit Price",
+                        min_value=0.0,
+                        value=float(record["unit_price"])
+                    )
+
+                    category = st.text_input(
+                        "Category",
+                        value=record["category"] or ""
+                    )
+
+                    description = st.text_area(
+                        "Description",
+                        value=record["description"] or ""
+                    )
+
+                    minimum_stock = st.number_input(
+                        "Minimum Stock",
+                        min_value=0,
+                        value=int(record["minimum_stock"])
+                    )
+
+                    supplier_name = st.text_input(
+                        "Supplier Name",
+                        value=record["supplier_name"] or ""
+                    )
+
+                    submitted = st.form_submit_button(
+                        "Update Part"
+                    )
+
+                    if submitted:
+                        try:
+                            result = update_part(
+                                part_id=selected_id,
+                                part_name=part_name,
+                                part_code=part_code,
+                                unit_price=unit_price,
+                                category=category or None,
+                                description=description or None,
+                                minimum_stock=int(minimum_stock),
+                                supplier_name=supplier_name or None
+                            )
+
+                            if result:
+                                st.success(
+                                    "Part updated successfully!"
+                                )
+                                st.rerun()
+                            else:
+                                st.error("Part not found.")
+
+                        except Exception as e:
+                            st.error(str(e))
+
+        else:
+            st.info("No parts available.")
+
+    # DELETE PART
+    with tab4:
+        st.subheader("Delete Spare Part")
+
+        parts = get_all_parts()
+
+        if parts:
+            part_ids = [p["part_id"] for p in parts]
+
+            delete_id = st.selectbox(
+                "Select Part ID",
+                part_ids,
+                key="delete_part_id"
+            )
+
+            confirm = st.checkbox("Confirm deletion")
+
+            if st.button(
+                "Delete Part",
+                disabled=not confirm
+            ):
+                try:
+                    result = delete_part(delete_id)
+
+                    if result:
+                        st.success(
+                            "Part deleted successfully!"
+                        )
+                        st.rerun()
+                    else:
+                        st.error("Part not found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No parts available.")
 elif page == "Invoices":
     st.title("Billing & Invoices")
 
