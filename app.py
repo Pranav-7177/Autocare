@@ -36,7 +36,14 @@ from services.job_service import (
     update_job_card,
     VALID_JOB_STATUSES
 )
-
+from services.mechanic_service import (
+    add_mechanic,
+    get_all_mechanics,
+    get_mechanic_by_id,
+    update_mechanic,
+    delete_mechanic,
+    update_mechanic_availability
+)
 
 st.set_page_config(
     page_title="AutoCare",
@@ -854,7 +861,134 @@ elif page == "Job Cards":
                     except Exception as e:
                         st.error(str(e))
 elif page == "Mechanics":
-    st.title("Mechanic Management")
+    st.title("🔧 Mechanics Management")
+    st.write("Manage your service centre mechanics")
+
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Add Mechanic",
+        "View Mechanics",
+        "Update Mechanic",
+        "Delete Mechanic"
+    ])
+
+    # ADD MECHANIC
+    with tab1:
+        st.subheader("Register New Mechanic")
+
+        with st.form("add_mechanic_form"):
+            name = st.text_input("Full Name")
+            phone = st.text_input("Phone Number")
+            specialization = st.text_input("Specialization")
+            experience = st.number_input(
+                "Experience (Years)", min_value=0, step=1
+            )
+            available = st.checkbox("Available", value=True)
+
+            submitted = st.form_submit_button("Add Mechanic")
+
+            if submitted:
+                try:
+                    mechanic_id = add_mechanic(
+                        full_name=name,
+                        phone=phone,
+                        specialization=specialization,
+                        experience_years=int(experience),
+                        is_available=available
+                    )
+                    st.success(f"Mechanic added! ID: {mechanic_id}")
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW MECHANICS
+    with tab2:
+        st.subheader("All Mechanics")
+
+        mechanics = get_all_mechanics()
+
+        if mechanics:
+            st.dataframe(
+                mechanics,
+                use_container_width=True
+            )
+        else:
+            st.info("No mechanics found.")
+
+    # UPDATE MECHANIC
+    with tab3:
+        st.subheader("Update Mechanic")
+
+        mechanics = get_all_mechanics()
+
+        if mechanics:
+            mechanic_ids = [m[0] for m in mechanics]
+
+            selected_id = st.selectbox(
+                "Select Mechanic ID", mechanic_ids
+            )
+
+            record = get_mechanic_by_id(selected_id)
+
+            if record:
+                with st.form("update_mechanic_form"):
+                    name = st.text_input("Full Name", value=record[2])
+                    phone = st.text_input("Phone", value=record[3])
+                    specialization = st.text_input(
+                        "Specialization", value=record[4] or ""
+                    )
+                    experience = st.number_input(
+                        "Experience",
+                        min_value=0,
+                        value=record[5] or 0
+                    )
+                    available = st.checkbox(
+                        "Available", value=bool(record[6])
+                    )
+
+                    submitted = st.form_submit_button("Update Mechanic")
+
+                    if submitted:
+                        try:
+                            update_mechanic(
+                                mechanic_id=selected_id,
+                                full_name=name,
+                                phone=phone,
+                                specialization=specialization,
+                                experience_years=int(experience),
+                                is_available=available
+                            )
+                            st.success("Mechanic updated successfully!")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(str(e))
+        else:
+            st.info("No mechanics available.")
+
+    # DELETE MECHANIC
+    with tab4:
+        st.subheader("Delete Mechanic")
+
+        mechanics = get_all_mechanics()
+
+        if mechanics:
+            mechanic_ids = [m[0] for m in mechanics]
+
+            delete_id = st.selectbox(
+                "Select Mechanic ID", mechanic_ids,
+                key="delete_mechanic"
+            )
+
+            confirm = st.checkbox("Confirm deletion")
+
+            if st.button("Delete Mechanic", disabled=not confirm):
+                try:
+                    delete_mechanic(delete_id)
+                    st.success("Mechanic deleted successfully!")
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
+        else:
+            st.info("No mechanics available.")
 
 elif page == "Inventory":
     st.title("Spare Parts Inventory")
