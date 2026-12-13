@@ -70,6 +70,18 @@ from services.inventory_service import (
     update_stock_quantity,
     get_low_stock_parts
 )
+from services.billing_service import (
+    create_invoice,
+    get_all_invoices,
+    get_invoice_by_id,
+    get_invoice_by_job,
+    update_invoice,
+    update_payment_status,
+    delete_invoice,
+    record_payment,
+    get_payments_by_invoice,
+    get_all_payments
+)
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
@@ -1719,8 +1731,354 @@ elif page == "Inventory":
         else:
             st.info("No parts available.")
 elif page == "Invoices":
-    st.title("Billing & Invoices")
+    st.title("🧾 Invoice & Billing Management")
+    st.write("Manage customer invoices and payments")
 
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Create Invoice",
+        "View Invoices",
+        "Update Invoice",
+        "Delete Invoice"
+    ])
+
+    # CREATE INVOICE
+    with tab1:
+        st.subheader("Create New Invoice")
+
+        with st.form("create_invoice_form"):
+            job_id = st.number_input(
+                "Job ID", min_value=1, step=1
+            )
+
+            labour_cost = st.number_input(
+                "Labour Cost", min_value=0.0
+            )
+            parts_cost = st.number_input(
+                "Parts Cost", min_value=0.0
+            )
+            other_charges = st.number_input(
+                "Other Charges", min_value=0.0
+            )
+            tax_amount = st.number_input(
+                "Tax Amount", min_value=0.0
+            )
+            discount = st.number_input(
+                "Discount", min_value=0.0
+            )
+
+            due_date = st.date_input("Due Date")
+            notes = st.text_area("Notes")
+
+            submitted = st.form_submit_button("Create Invoice")
+
+            if submitted:
+                try:
+                    invoice_id = create_invoice(
+                        job_id=int(job_id),
+                        labour_cost=labour_cost,
+                        parts_cost=parts_cost,
+                        other_charges=other_charges,
+                        tax_amount=tax_amount,
+                        discount=discount,
+                        due_date=due_date,
+                        notes=notes or None
+                    )
+
+                    st.success(
+                        f"Invoice created successfully! ID: {invoice_id}"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW INVOICES
+    with tab2:
+        st.subheader("All Invoices")
+
+        invoices = get_all_invoices()
+
+        if invoices:
+            st.dataframe(
+                invoices,
+                use_container_width=True
+            )
+
+            st.subheader("Search Invoice by Job ID")
+
+            search_job = st.number_input(
+                "Enter Job ID",
+                min_value=1,
+                step=1,
+                key="invoice_search_job"
+            )
+
+            if st.button("Search Invoice"):
+                try:
+                    record = get_invoice_by_job(
+                        int(search_job)
+                    )
+
+                    if record:
+                        st.write(record)
+                    else:
+                        st.info("No invoice found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+            st.divider()
+
+            st.subheader("Record Payment")
+
+            invoice_ids = [
+                i["invoice_id"] for i in invoices
+            ]
+
+            selected_invoice = st.selectbox(
+                "Select Invoice",
+                invoice_ids
+            )
+
+            amount = st.number_input(
+                "Payment Amount",
+                min_value=0.01
+            )
+
+            payment_method = st.selectbox(
+                "Payment Method",
+                ["CASH", "UPI", "CARD", "BANK_TRANSFER", "OTHER"]
+            )
+
+            transaction_reference = st.text_input(
+                "Transaction Reference"
+            )
+
+            received_by = st.number_input(
+                "Received By (User ID)",
+                min_value=1,
+                step=1
+            )
+
+            remarks = st.text_area("Payment Remarks")
+
+            if st.button("Record Payment"):
+                try:
+                    payment_id = record_payment(
+                        invoice_id=selected_invoice,
+                        amount=amount,
+                        payment_method=payment_method,
+                        transaction_reference=transaction_reference or None,
+                        received_by=int(received_by),
+                        remarks=remarks or None
+                    )
+
+                    st.success(
+                        f"Payment recorded! ID: {payment_id}"
+                    )
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(str(e))
+
+            st.divider()
+
+            st.subheader("Payment Records")
+
+            if st.button("View All Payments"):
+                payments = get_all_payments()
+
+                if payments:
+                    st.dataframe(
+                        payments,
+                        use_container_width=True
+                    )
+                else:
+                    st.info("No payments found.")
+
+            if st.button("View Payments for Selected Invoice"):
+                payments = get_payments_by_invoice(
+                    selected_invoice
+                )
+
+                if payments:
+                    st.dataframe(
+                        payments,
+                        use_container_width=True
+                    )
+                else:
+                    st.info("No payments found.")
+
+            st.divider()
+
+            st.subheader("Update Payment Status")
+
+            payments = get_all_payments()
+
+            if payments:
+                payment_ids = [
+                    p["payment_id"] for p in payments
+                ]
+
+                selected_payment = st.selectbox(
+                    "Select Payment ID",
+                    payment_ids
+                )
+
+                new_status = st.selectbox(
+                    "New Payment Status",
+                    ["SUCCESS", "PENDING", "FAILED", "REFUNDED"]
+                )
+
+                if st.button("Update Payment Status"):
+                    try:
+                        result = update_payment_status(
+                            selected_payment,
+                            new_status
+                        )
+
+                        st.success(
+                            f"Payment status updated! Invoice status: {result}"
+                        )
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(str(e))
+
+        else:
+            st.info("No invoices found.")
+
+    # UPDATE INVOICE
+    with tab3:
+        st.subheader("Update Invoice")
+
+        invoices = get_all_invoices()
+
+        if invoices:
+            invoice_ids = [
+                i["invoice_id"] for i in invoices
+            ]
+
+            selected_id = st.selectbox(
+                "Select Invoice ID",
+                invoice_ids,
+                key="update_invoice_id"
+            )
+
+            record = get_invoice_by_id(selected_id)
+
+            if record:
+                with st.form("update_invoice_form"):
+
+                    labour_cost = st.number_input(
+                        "Labour Cost",
+                        min_value=0.0,
+                        value=float(record["labour_cost"])
+                    )
+
+                    parts_cost = st.number_input(
+                        "Parts Cost",
+                        min_value=0.0,
+                        value=float(record["parts_cost"])
+                    )
+
+                    other_charges = st.number_input(
+                        "Other Charges",
+                        min_value=0.0,
+                        value=float(record["other_charges"])
+                    )
+
+                    tax_amount = st.number_input(
+                        "Tax Amount",
+                        min_value=0.0,
+                        value=float(record["tax_amount"])
+                    )
+
+                    discount = st.number_input(
+                        "Discount",
+                        min_value=0.0,
+                        value=float(record["discount"])
+                    )
+
+                    due_date = st.date_input(
+                        "Due Date",
+                        value=record["due_date"]
+                    )
+
+                    notes = st.text_area(
+                        "Notes",
+                        value=record["notes"] or ""
+                    )
+
+                    submitted = st.form_submit_button(
+                        "Update Invoice"
+                    )
+
+                    if submitted:
+                        try:
+                            update_invoice(
+                                invoice_id=selected_id,
+                                labour_cost=labour_cost,
+                                parts_cost=parts_cost,
+                                other_charges=other_charges,
+                                tax_amount=tax_amount,
+                                discount=discount,
+                                due_date=due_date,
+                                notes=notes or None
+                            )
+
+                            st.success(
+                                "Invoice updated successfully!"
+                            )
+                            st.rerun()
+
+                        except Exception as e:
+                            st.error(str(e))
+
+        else:
+            st.info("No invoices available.")
+
+    # DELETE INVOICE
+    with tab4:
+        st.subheader("Delete Invoice")
+
+        invoices = get_all_invoices()
+
+        if invoices:
+            invoice_ids = [
+                i["invoice_id"] for i in invoices
+            ]
+
+            delete_id = st.selectbox(
+                "Select Invoice ID",
+                invoice_ids,
+                key="delete_invoice_id"
+            )
+
+            confirm = st.checkbox(
+                "Confirm invoice deletion"
+            )
+
+            if st.button(
+                "Delete Invoice",
+                disabled=not confirm
+            ):
+                try:
+                    result = delete_invoice(delete_id)
+
+                    if result:
+                        st.success(
+                            "Invoice deleted successfully!"
+                        )
+                        st.rerun()
+                    else:
+                        st.error("Invoice not found.")
+
+                except Exception as e:
+                    st.error(str(e))
+
+        else:
+            st.info("No invoices available.")
 elif page == "Reports":
     st.title("Service Reports")
 
