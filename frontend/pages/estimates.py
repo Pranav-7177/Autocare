@@ -1,0 +1,213 @@
+"""Estimate Management page."""
+
+import streamlit as st
+
+from frontend.components.cards import render_detail_card
+from frontend.components.navbar import render_page_header
+from frontend.components.notifications import render_status_badge, show_error, show_info, show_success
+from frontend.components.tables import render_table
+from frontend.config import ESTIMATE_STATUSES
+from frontend.utils.helpers import format_currency, format_date, format_datetime, format_null, format_records
+from services.estimate_service import (
+    create_repair_estimate,
+    delete_repair_estimate,
+    get_all_estimates,
+    get_estimate_by_id,
+    get_estimates_by_job,
+    update_estimate_status,
+    update_repair_estimate,
+)
+
+
+def _format_estimates(rows):
+    return format_records(
+        rows,
+        labels={
+            "estimate_id": "Estimate ID",
+            "job_id": "Job ID",
+            "total_estimated_cost": "Total Cost",
+            "estimate_status": "Status",
+        },
+        currency_fields=("labour_cost", "parts_cost", "other_charges", "tax_amount", "total_estimated_cost"),
+        date_fields=("valid_until",),
+        datetime_fields=("prepared_at",),
+        status_fields=("estimate_status",),
+    )
+
+
+def render() -> None:
+    """Render the Estimate Management page."""
+    render_page_header(
+        "💰 Estimate Management",
+        subtitle="Manage vehicle repair estimates",
+        breadcrumb="AutoCare / Estimates",
+    )
+
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "Add Estimate",
+        "View Estimates",
+        "Update Estimate",
+        "Delete Estimate",
+    ])
+
+    with tab1:
+        st.subheader("Create New Estimate")
+        with st.form("add_estimate_form"):
+            job_id = st.number_input("Job ID", min_value=1, step=1)
+            labour_cost = st.number_input("Labour Cost", min_value=0.0)
+            parts_cost = st.number_input("Parts Cost", min_value=0.0)
+            other_charges = st.number_input("Other Charges", min_value=0.0)
+            tax_amount = st.number_input("Tax Amount", min_value=0.0)
+            valid_until = st.date_input("Valid Until")
+            notes = st.text_area("Notes")
+
+            submitted = st.form_submit_button("Create Estimate")
+            if submitted:
+                try:
+                    estimate_id = create_repair_estimate(
+                        job_id=int(job_id),
+                        labour_cost=labour_cost,
+                        parts_cost=parts_cost,
+                        other_charges=other_charges,
+                        tax_amount=tax_amount,
+                        valid_until=valid_until,
+                        notes=notes or None,
+                    )
+                    show_success(f"Estimate created! ID: {estimate_id}")
+                    st.rerun()
+                except Exception as exc:
+                    show_error(str(exc))
+
+    with tab2:
+        st.subheader("All Repair Estimates")
+        estimates = get_all_estimates()
+        if render_table(_format_estimates(estimates), empty_message="No estimates found."):
+            with st.expander("Itemized Estimate Breakdown", expanded=True):
+                emap = {e["estimate_id"]: e for e in estimates}
+                selected_eid = st.selectbox(
+                    "Select Estimate to Inspect",
+                    list(emap.keys()),
+                    format_func=lambda eid: f"{emap[eid]['estimate_number']} (ID: {eid} · {emap[eid]['estimate_status']})",
+                    key="estimate_detail_select",
+                )
+                est = get_estimate_by_id(selected_eid)
+                if est:
+                    render_detail_card(
+                        f"Estimate {format_null(est['estimate_number'])}",
+                        [
+                            ("Estimate ID", est["estimate_id"]),
+                            ("Job ID", est["job_id"]),
+                            ("Prepared At", format_datetime(est["prepared_at"])),
+                            ("Valid Until", format_date(est["valid_until"])),
+                            ("Notes", est["notes"]),
+                        ],
+                        status=est["estimate_status"],
+                    )
+                    breakdown_rows = [
+                        {"Component": "Labour", "Amount": format_currency(est["labour_cost"])},
+                        {"Component": "Parts", "Amount": format_currency(est["parts_cost"])},
+                        {"Component": "Other Charges", "Amount": format_currency(est["other_charges"])},
+                        {"Component": "Tax", "Amount": format_currency(est["tax_amount"])},
+                        {"Component": "Total Estimated Cost", "Amount": format_currency(est["total_estimated_cost"])},
+                    ]
+                    render_table(breakdown_rows)
+
+            search_job = st.number_input(
+                "Search by Job ID",
+                min_value=1,
+                step=1,
+                key="estimate_job_search",
+            )
+            if st.button("Search Estimates"):
+                try:
+                    records = get_estimates_by_job(int(search_job))
+                    render_table(_format_estimates(records), empty_message="No estimates found.")
+                except Exception as exc:
+                    show_error(str(exc))
+
+            st.subheader("Update Estimate Status")
+            estimate_ids = [e["estimate_id"] for e in estimates]
+            status_id = st.selectbox("Select Estimate ID", estimate_ids, key="status_estimate_id")
+            current_est = next((e for e in estimates if e["estimate_id"] == status_id), None)
+            if current_est:
+                render_status_badge(current_est["estimate_status"], label="Current Status")
+            new_status = st.selectbox("New Status", ESTIMATE_STATUSES)
+
+            if st.button("Update Status"):
+                try:
+                    result = update_estimate_status(status_id, new_status)
+                    if result:
+                        show_success("Estimate status updated!")
+                        st.rerun()
+                    else:
+                        show_error("Estimate not found.")
+                except Exception as exc:
+                    show_error(str(exc))
+
+    with tab3:
+        st.subheader("Update Estimate Details")
+        estimates = get_all_estimates()
+        if estimates:
+            estimate_ids = [e["estimate_id"] for e in estimates]
+            selected_id = st.selectbox("Select Estimate ID", estimate_ids, key="update_estimate_id")
+            record = get_estimate_by_id(selected_id)
+
+            if record:
+                with st.form("update_estimate_form"):
+                    labour_cost = st.number_input(
+                        "Labour Cost", min_value=0.0, value=float(record["labour_cost"])
+                    )
+                    parts_cost = st.number_input(
+                        "Parts Cost", min_value=0.0, value=float(record["parts_cost"])
+                    )
+                    other_charges = st.number_input(
+                        "Other Charges", min_value=0.0, value=float(record["other_charges"])
+                    )
+                    tax_amount = st.number_input(
+                        "Tax Amount", min_value=0.0, value=float(record["tax_amount"])
+                    )
+                    valid_until = st.date_input("Valid Until", value=record["valid_until"])
+                    notes = st.text_area("Notes", value=record["notes"] or "")
+
+                    submitted = st.form_submit_button("Update Estimate")
+                    if submitted:
+                        try:
+                            result = update_repair_estimate(
+                                estimate_id=selected_id,
+                                labour_cost=labour_cost,
+                                parts_cost=parts_cost,
+                                other_charges=other_charges,
+                                tax_amount=tax_amount,
+                                valid_until=valid_until,
+                                notes=notes or None,
+                            )
+                            if result:
+                                show_success("Estimate updated successfully!")
+                                st.rerun()
+                            else:
+                                show_error("Estimate not found.")
+                        except Exception as exc:
+                            show_error(str(exc))
+        else:
+            show_info("No estimates available.")
+
+    with tab4:
+        st.subheader("Delete Estimate")
+        estimates = get_all_estimates()
+        if estimates:
+            estimate_ids = [e["estimate_id"] for e in estimates]
+            delete_id = st.selectbox("Select Estimate ID", estimate_ids, key="delete_estimate")
+            confirm = st.checkbox("Confirm deletion")
+
+            if st.button("Delete Estimate", disabled=not confirm):
+                try:
+                    result = delete_repair_estimate(delete_id)
+                    if result:
+                        show_success("Estimate deleted successfully!")
+                        st.rerun()
+                    else:
+                        show_error("Estimate not found.")
+                except Exception as exc:
+                    show_error(str(exc))
+        else:
+            show_info("No estimates available.")

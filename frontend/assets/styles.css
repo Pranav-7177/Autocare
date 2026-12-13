@@ -1,0 +1,89 @@
+/* AutoCare global styles — preserves Streamlit theme & responsive layout */
+
+.autocare-breadcrumb {
+    font-size: 0.85rem;
+    opacity: 0.75;
+    margin-bottom: 0.25rem;
+}
+
+.autocare-user-pill {
+    font-size: 0.85rem;
+    opacity: 0.85;
+    text-align: right;
+    padding-top: 0.5rem;
+}
+
+.autocare-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+.autocare-badge-green {
+    background-color: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+}
+
+.autocare-badge-blue {
+    background-color: rgba(59, 130, 246, 0.16);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+}
+
+.autocare-badge-amber {
+    background-color: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.autocare-badge-red {
+    background-color: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.autocare-badge-gray {
+    background-color: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+}
+
+.autocare-card {
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.75rem;
+    background-color: rgba(148, 163, 184, 0.05);
+}
+
+.autocare-card-title {
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.autocare-kv-label {
+    font-size: 0.78rem;
+    opacity: 0.72;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.autocare-kv-value {
+    font-size: 0.96rem;
+    font-weight: 500;
+    margin-bottom: 0.45rem;
+}
+
+.autocare-invoice-box {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 12px;
+    padding: 1.25rem;
+    background-color: rgba(148, 163, 184, 0.04);
+}

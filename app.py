@@ -82,7 +82,8 @@ from services.billing_service import (
     get_payments_by_invoice,
     get_all_payments
 )
-from services.report_service import (
+
+from services.reports_service import (
     get_dashboard_summary,
     get_job_status_report,
     get_revenue_report,
@@ -122,7 +123,7 @@ def render_db_status_sidebar(db_status):
         st.sidebar.error(f"🔴 {db_status['message']}")
 
     st.sidebar.caption(f"Database: `{db_status.get('database', 'autocare_db')}`")
-    if st.sidebar.button("Recheck Connection", use_container_width=True):
+    if st.sidebar.button("Recheck Connection", width="stretch"):
         st.session_state["db_status"] = check_database_connection()
         st.rerun()
     st.sidebar.divider()
@@ -154,7 +155,7 @@ def render_login_page():
         with st.form("login_form"):
             username = st.text_input("Username")
             password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Sign In", use_container_width=True)
+            submitted = st.form_submit_button("Sign In", width="stretch")
 
             if submitted:
                 try:
@@ -176,7 +177,7 @@ def render_sidebar(current_user):
         f"`@{current_user['username']}` · Role: `{current_user['role']}`"
     )
 
-    if st.sidebar.button("Logout", use_container_width=True):
+    if st.sidebar.button("Logout", width="stretch"):
         st.session_state.pop("current_user", None)
         st.session_state.pop("edit_customer", None)
         st.session_state.pop("edit_user", None)
@@ -209,6 +210,8 @@ def render_sidebar(current_user):
         "Vehicles",
         "Job Cards",
         "Mechanics",
+        "Inspection",
+        "Estimates",
         "Inventory",
         "Invoices",
         "Reports",
@@ -237,13 +240,13 @@ def render_users_page(current_user):
     with tab1:
         st.subheader("Create New User")
         with st.form("add_user_form", clear_on_submit=True):
-            username = st.text_input("Username")
-            full_name = st.text_input("Full Name")
-            email = st.text_input("Email (optional)")
-            role = st.selectbox("Role", ["STAFF", "ADMIN"])
-            password = st.text_input("Password", type="password")
-            confirm_password = st.text_input("Confirm Password", type="password")
-            is_active = st.checkbox("Active Account", value=True)
+            username = st.text_input("Username", key="add_user_username")
+            full_name = st.text_input("Full Name", key="add_user_full_name")
+            email = st.text_input("Email (optional)", key="add_user_email")
+            role = st.selectbox("Role", ["STAFF", "ADMIN"], key="add_user_role")
+            password = st.text_input("Password", type="password", key="add_user_password")
+            confirm_password = st.text_input("Confirm Password", type="password", key="add_user_confirm_password")
+            is_active = st.checkbox("Active Account", value=True, key="add_user_is_active")
             submit = st.form_submit_button("Create User")
 
             if submit:
@@ -275,7 +278,7 @@ def render_users_page(current_user):
         try:
             users = get_all_users(include_inactive=include_inactive)
             if users:
-                st.dataframe(users, use_container_width=True)
+                st.dataframe(users, width="stretch")
                 st.success(f"Total Users: {len(users)}")
             else:
                 st.info("No users found.")
@@ -309,24 +312,29 @@ def render_users_page(current_user):
                     "Username",
                     value=user_to_edit["username"],
                     disabled=True,
+                    key="update_user_username",
                 )
                 full_name = st.text_input(
                     "Full Name",
                     value=user_to_edit["full_name"] or "",
+                    key="update_user_full_name",
                 )
                 email = st.text_input(
                     "Email",
                     value=user_to_edit["email"] or "",
+                    key="update_user_email",
                 )
                 role_options = ["STAFF", "ADMIN"]
                 role = st.selectbox(
                     "Role",
                     role_options,
                     index=role_options.index(user_to_edit["role"]),
+                    key="update_user_role",
                 )
                 is_active = st.checkbox(
                     "Active Account",
                     value=bool(user_to_edit["is_active"]),
+                    key="update_user_is_active",
                 )
                 update_submit = st.form_submit_button("Save Changes")
 
@@ -385,14 +393,14 @@ def render_users_page(current_user):
         )
         col_act, col_deact = st.columns(2)
         with col_act:
-            if st.button("Activate User", use_container_width=True):
+            if st.button("Activate User", width="stretch"):
                 try:
                     updated = set_user_active_status(int(status_id), True)
                     st.success(f"User {updated['username']} activated.")
                 except Exception as exc:
                     st.error(str(exc))
         with col_deact:
-            if st.button("Deactivate User", use_container_width=True):
+            if st.button("Deactivate User", width="stretch"):
                 if int(status_id) == current_user["user_id"]:
                     st.error("You cannot deactivate your own logged-in account.")
                 else:
@@ -447,12 +455,26 @@ page = render_sidebar(current_user)
 if page == "Dashboard":
     st.title("Dashboard")
 
-    c1, c2, c3, c4 = st.columns(4)
+    try:
+        summary = get_dashboard_summary()
+        job_statuses = {
+            row["job_status"]: int(row["total_jobs"])
+            for row in get_job_status_report()
+        }
+        completed_jobs = job_statuses.get("COMPLETED", 0) + job_statuses.get("CLOSED", 0)
+        active_jobs = sum(
+            count
+            for status, count in job_statuses.items()
+            if status not in {"COMPLETED", "CLOSED", "CANCELLED"}
+        )
 
-    c1.metric("Customers", 0)
-    c2.metric("Vehicles", 0)
-    c3.metric("Active Jobs", 0)
-    c4.metric("Completed Jobs", 0)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Customers", summary["total_customers"])
+        c2.metric("Vehicles", summary["total_vehicles"])
+        c3.metric("Active Jobs", active_jobs)
+        c4.metric("Completed Jobs", completed_jobs)
+    except Exception as e:
+        st.error(f"Unable to load dashboard metrics: {e}")
 
 elif page == "Customers":
     st.title("👥 Customer Management")
@@ -511,7 +533,7 @@ elif page == "Customers":
                         5: "City",
                         6: "Created At",
                     },
-                    use_container_width=True,
+                    width="stretch",
                 )
                 st.success(f"Total Customers: {len(customers)}")
             else:
@@ -662,7 +684,7 @@ elif page == "Vehicles":
                         7: "Color",
                         8: "Chassis Number"
                     },
-                    use_container_width=True
+                    width="stretch"
                 )
                 st.success(f"Total Vehicles: {len(vehicles)}")
             else:
@@ -812,7 +834,7 @@ elif page == "Job Cards":
             if jobs:
                 st.dataframe(
                     jobs,
-                    use_container_width=True
+                    width="stretch"
                 )
                 st.success(f"Total Job Cards: {len(jobs)}")
             else:
@@ -887,9 +909,10 @@ elif page == "Job Cards":
                     value=int(job[6] or 0)
                 )
                 delivery = st.date_input(
-                    "Expected Delivery Date"
+                    "Expected Delivery Date",
+                    value=job[9]
                 )
-                notes = st.text_area("Notes")
+                notes = st.text_area("Notes", value=job[11] or "")
 
                 save = st.form_submit_button("Save Changes")
 
@@ -956,7 +979,7 @@ elif page == "Mechanics":
         if mechanics:
             st.dataframe(
                 mechanics,
-                use_container_width=True
+                width="stretch"
             )
         else:
             st.info("No mechanics found.")
@@ -1051,11 +1074,21 @@ elif page == "Inspection":
     with tab1:
         st.subheader("Create New Inspection")
 
+        mechanics = get_all_mechanics()
+        mechanic_options = [None] + [m[0] for m in mechanics]
+        mechanic_labels = {
+            m[0]: f"{m[0]} - {m[2]}" for m in mechanics
+        }
+
         with st.form("add_inspection_form"):
             job_id = st.number_input(
                 "Job ID", min_value=1, step=1
             )
-            inspected_by = st.text_input("Inspected By")
+            inspected_by = st.selectbox(
+                "Inspected By (Mechanic)",
+                mechanic_options,
+                format_func=lambda mid: "Unassigned" if mid is None else mechanic_labels.get(mid, str(mid)),
+            )
 
             engine = st.text_input("Engine Condition")
             brake = st.text_input("Brake Condition")
@@ -1074,7 +1107,7 @@ elif page == "Inspection":
                 try:
                     inspection_id = create_inspection(
                         job_id=int(job_id),
-                        inspected_by=inspected_by or None,
+                        inspected_by=inspected_by,
                         engine_condition=engine or None,
                         brake_condition=brake or None,
                         tyre_condition=tyre or None,
@@ -1103,7 +1136,7 @@ elif page == "Inspection":
         if inspections:
             st.dataframe(
                 inspections,
-                use_container_width=True
+                width="stretch"
             )
 
             search_job = st.number_input(
@@ -1122,7 +1155,7 @@ elif page == "Inspection":
                     if records:
                         st.dataframe(
                             records,
-                            use_container_width=True
+                            width="stretch"
                         )
                     else:
                         st.info("No inspections found for this job.")
@@ -1152,16 +1185,16 @@ elif page == "Inspection":
             if record:
                 with st.form("update_inspection_form"):
 
-                    engine = st.text_input("Engine Condition")
-                    brake = st.text_input("Brake Condition")
-                    tyre = st.text_input("Tyre Condition")
-                    battery = st.text_input("Battery Condition")
-                    oil = st.text_input("Oil Condition")
-                    electrical = st.text_input("Electrical Condition")
+                    engine = st.text_input("Engine Condition", value=record[3] or "")
+                    brake = st.text_input("Brake Condition", value=record[4] or "")
+                    tyre = st.text_input("Tyre Condition", value=record[5] or "")
+                    battery = st.text_input("Battery Condition", value=record[6] or "")
+                    oil = st.text_input("Oil Condition", value=record[7] or "")
+                    electrical = st.text_input("Electrical Condition", value=record[8] or "")
 
-                    findings = st.text_area("Additional Findings")
-                    repairs = st.text_area("Recommended Repairs")
-                    remarks = st.text_area("Remarks")
+                    findings = st.text_area("Additional Findings", value=record[9] or "")
+                    repairs = st.text_area("Recommended Repairs", value=record[10] or "")
+                    remarks = st.text_area("Remarks", value=record[12] or "")
 
                     submitted = st.form_submit_button(
                         "Update Inspection"
@@ -1297,7 +1330,7 @@ elif page == "Estimates":
         if estimates:
             st.dataframe(
                 estimates,
-                use_container_width=True
+                width="stretch"
             )
 
             search_job = st.number_input(
@@ -1316,7 +1349,7 @@ elif page == "Estimates":
                     if records:
                         st.dataframe(
                             records,
-                            use_container_width=True
+                            width="stretch"
                         )
                     else:
                         st.info("No estimates found.")
@@ -1546,7 +1579,7 @@ elif page == "Inventory":
         if parts:
             st.dataframe(
                 parts,
-                use_container_width=True
+                width="stretch"
             )
 
             st.subheader("Low Stock Parts")
@@ -1556,7 +1589,7 @@ elif page == "Inventory":
             if low_stock:
                 st.dataframe(
                     low_stock,
-                    use_container_width=True
+                    width="stretch"
                 )
             else:
                 st.success("No low stock items.")
@@ -1590,8 +1623,11 @@ elif page == "Inventory":
                 key="stock_remarks"
             )
 
-            performed_by = st.text_input(
-                "Performed By"
+            st.text_input(
+                "Performed By",
+                value=f"{current_user['full_name']} (@{current_user['username']})",
+                disabled=True,
+                key="stock_performed_by_display",
             )
 
             if st.button("Update Stock"):
@@ -1601,7 +1637,7 @@ elif page == "Inventory":
                         movement_type=movement_type,
                         quantity=int(quantity),
                         remarks=remarks or None,
-                        performed_by=performed_by or None
+                        performed_by=current_user["user_id"],
                     )
 
                     st.success(
@@ -1811,7 +1847,7 @@ elif page == "Invoices":
         if invoices:
             st.dataframe(
                 invoices,
-                use_container_width=True
+                width="stretch"
             )
 
             st.subheader("Search Invoice by Job ID")
@@ -1901,7 +1937,7 @@ elif page == "Invoices":
                 if payments:
                     st.dataframe(
                         payments,
-                        use_container_width=True
+                        width="stretch"
                     )
                 else:
                     st.info("No payments found.")
@@ -1914,7 +1950,7 @@ elif page == "Invoices":
                 if payments:
                     st.dataframe(
                         payments,
-                        use_container_width=True
+                        width="stretch"
                     )
                 else:
                     st.info("No payments found.")
@@ -2139,11 +2175,11 @@ elif page == "Reports":
             if job_report:
                 st.dataframe(
                     job_report,
-                    use_container_width=True
+                    width="stretch"
                 )
 
                 chart_data = {
-                    row["job_status"]: row["total_jobs"]
+                    str(row["job_status"]): int(row["total_jobs"] or 0)
                     for row in job_report
                 }
 
@@ -2214,11 +2250,11 @@ elif page == "Reports":
             if mechanic_report:
                 st.dataframe(
                     mechanic_report,
-                    use_container_width=True
+                    width="stretch"
                 )
 
                 st.bar_chart({
-                    row["mechanic_name"]: row["completed_jobs"]
+                    str(row["mechanic_name"] or f"Mechanic {row['mechanic_id']}"): int(row["completed_jobs"] or 0)
                     for row in mechanic_report
                 })
 
@@ -2238,7 +2274,7 @@ elif page == "Reports":
             if inventory_report:
                 st.dataframe(
                     inventory_report,
-                    use_container_width=True
+                    width="stretch"
                 )
 
                 low_stock = [
@@ -2253,7 +2289,7 @@ elif page == "Reports":
                 if low_stock:
                     st.dataframe(
                         low_stock,
-                        use_container_width=True
+                        width="stretch"
                     )
                 else:
                     st.success("All parts have sufficient stock.")
@@ -2274,11 +2310,11 @@ elif page == "Reports":
             if services:
                 st.dataframe(
                     services,
-                    use_container_width=True
+                    width="stretch"
                 )
 
                 st.bar_chart({
-                    row["service_type"]: row["total_jobs"]
+                    str(row["service_type"] or "Unspecified"): int(row["total_jobs"] or 0)
                     for row in services
                 })
 
@@ -2298,7 +2334,7 @@ elif page == "Reports":
             if customers:
                 st.dataframe(
                     customers,
-                    use_container_width=True
+                    width="stretch"
                 )
 
             else:
@@ -2317,11 +2353,11 @@ elif page == "Reports":
             if monthly_report:
                 st.dataframe(
                     monthly_report,
-                    use_container_width=True
+                    width="stretch"
                 )
 
                 st.line_chart({
-                    row["revenue_month"]: row["total_revenue"]
+                    str(row["revenue_month"]): float(row["total_revenue"] or 0)
                     for row in monthly_report
                 })
 
