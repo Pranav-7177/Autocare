@@ -6,6 +6,14 @@ from services.customer_service import (
     update_customer,
     delete_customer
 )
+from services.vehicle_service import (
+    add_vehicle,
+    get_all_vehicles,
+    get_vehicle_by_id,
+    get_vehicles_by_customer,
+    update_vehicle,
+    delete_vehicle
+)
 st.set_page_config(
     page_title="AutoCare",
     page_icon="🚗",
@@ -180,8 +188,165 @@ elif page == "Customers":
             else:
                 st.warning("Please confirm before deleting.")
 elif page == "Vehicles":
-    st.title("Vehicle Management")
+    st.title("🚗 Vehicle Management")
+    st.write("Register and manage customer vehicles.")
 
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "➕ Add Vehicle",
+        "📋 View Vehicles",
+        "✏️ Update Vehicle",
+        "🗑️ Delete Vehicle"
+    ])
+
+    # ADD VEHICLE
+    with tab1:
+        st.subheader("Register New Vehicle")
+
+        with st.form("add_vehicle_form"):
+            customer_id = st.number_input(
+                "Customer ID", min_value=1, step=1
+            )
+            reg_no = st.text_input("Registration Number")
+            make = st.text_input("Vehicle Make")
+            model = st.text_input("Vehicle Model")
+            year = st.number_input(
+                "Manufacturing Year",
+                min_value=1886, max_value=2100,
+                value=2024
+            )
+            fuel = st.selectbox(
+                "Fuel Type",
+                ["PETROL", "DIESEL", "CNG",
+                 "ELECTRIC", "HYBRID", "OTHER"]
+            )
+            color = st.text_input("Color")
+            chassis = st.text_input("Chassis Number")
+
+            submit = st.form_submit_button("Add Vehicle")
+
+            if submit:
+                try:
+                    vehicle_id = add_vehicle(
+                        int(customer_id), reg_no, make, model,
+                        int(year), fuel, color, chassis
+                    )
+                    st.success(
+                        f"Vehicle registered! ID: {vehicle_id}"
+                    )
+                except Exception as e:
+                    st.error(str(e))
+
+    # VIEW VEHICLES
+    with tab2:
+        st.subheader("All Registered Vehicles")
+
+        try:
+            vehicles = get_all_vehicles()
+
+            if vehicles:
+                st.dataframe(
+                    vehicles,
+                    column_config={
+                        0: "Vehicle ID",
+                        1: "Customer ID",
+                        2: "Registration Number",
+                        3: "Make",
+                        4: "Model",
+                        5: "Year",
+                        6: "Fuel",
+                        7: "Color",
+                        8: "Chassis Number"
+                    },
+                    use_container_width=True
+                )
+                st.success(f"Total Vehicles: {len(vehicles)}")
+            else:
+                st.info("No vehicles registered yet.")
+
+        except Exception as e:
+            st.error(str(e))
+
+    # UPDATE VEHICLE
+    with tab3:
+        st.subheader("Update Vehicle Details")
+
+        vehicle_id = st.number_input(
+            "Vehicle ID",
+            min_value=1, step=1, key="update_vehicle_id"
+        )
+
+        if st.button("Find Vehicle"):
+            try:
+                vehicle = get_vehicle_by_id(int(vehicle_id))
+                if vehicle:
+                    st.session_state["edit_vehicle"] = vehicle
+                else:
+                    st.warning("Vehicle not found.")
+            except Exception as e:
+                st.error(str(e))
+
+        vehicle = st.session_state.get("edit_vehicle")
+
+        if vehicle and vehicle[0] == vehicle_id:
+            with st.form("update_vehicle_form"):
+                customer_id = st.number_input(
+                    "Customer ID",
+                    min_value=1,
+                    value=int(vehicle[1])
+                )
+                reg_no = st.text_input("Registration Number", value=vehicle[2] or "")
+                make = st.text_input("Make", value=vehicle[3] or "")
+                model = st.text_input("Model", value=vehicle[4] or "")
+                year = st.number_input(
+                    "Manufacturing Year",
+                    min_value=1886, max_value=2100,
+                    value=int(vehicle[5] or 2024)
+                )
+                fuels = ["PETROL", "DIESEL", "CNG",
+                         "ELECTRIC", "HYBRID", "OTHER"]
+                current_fuel = vehicle[6] or "OTHER"
+                fuel = st.selectbox(
+                    "Fuel Type",
+                    fuels,
+                    index=fuels.index(current_fuel)
+                )
+                color = st.text_input("Color", value=vehicle[7] or "")
+                chassis = st.text_input("Chassis Number", value=vehicle[8] or "")
+
+                save = st.form_submit_button("Save Changes")
+
+                if save:
+                    try:
+                        update_vehicle(
+                            int(vehicle_id), int(customer_id),
+                            reg_no, make, model, int(year),
+                            fuel, color, chassis
+                        )
+                        st.success("Vehicle updated successfully!")
+                        st.session_state.pop("edit_vehicle", None)
+                    except Exception as e:
+                        st.error(str(e))
+
+    # DELETE VEHICLE
+    with tab4:
+        st.subheader("Delete Vehicle")
+
+        delete_id = st.number_input(
+            "Vehicle ID to Delete",
+            min_value=1, step=1, key="delete_vehicle_id"
+        )
+
+        confirm = st.checkbox("Confirm vehicle deletion")
+
+        if st.button("Delete Vehicle", type="primary"):
+            if confirm:
+                try:
+                    deleted_id = delete_vehicle(int(delete_id))
+                    st.success(f"Vehicle {deleted_id} deleted!")
+                except Exception as e:
+                    st.error(str(e))
+            else:
+                st.warning("Please confirm before deleting.")
 elif page == "Job Cards":
     st.title("Job Card Management")
 
