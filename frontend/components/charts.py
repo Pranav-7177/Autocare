@@ -1,4 +1,4 @@
-"""Dark-themed Matplotlib visualization components for AutoCare."""
+"""Light-themed Matplotlib visualization components for AutoCare."""
 
 import matplotlib
 matplotlib.use("Agg")
@@ -7,11 +7,11 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-BG_FIGURE = "#151F32"
-BG_AXES = "#0F172A"
-GRID_COLOR = "#1E293B"
-TEXT_COLOR = "#F8FAFC"
-MUTED_COLOR = "#94A3B8"
+BG_FIGURE = "#FFFFFF"
+BG_AXES = "#F8FAFC"
+GRID_COLOR = "#E2E8F0"
+TEXT_COLOR = "#0F172A"
+MUTED_COLOR = "#475569"
 
 PALETTE = {
     "blue": "#3B82F6",

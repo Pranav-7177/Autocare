@@ -149,7 +149,7 @@ def render() -> None:
         render_modern_kpi_grid(cards, columns_per_row=4)
 
         st.divider()
-        st.subheader("Statistical Highlights (NumPy Analytics)")
+        st.subheader("Statistical Highlights ")
         rev_stats = compute_revenue_stats(monthly_rows, invoices)
         inv_stats = compute_inventory_stats(parts_rows)
         perf_stats = compute_service_performance_stats(mechanic_rows, job_status_rows)

@@ -1,17 +1,17 @@
-/* AutoCare dark-theme visual system (#0B1120 / #151F32 / electric accents) */
+/* AutoCare light-theme visual system (#F8FAFC / #FFFFFF / crisp slate & blue accents) */
 
 :root {
-    --ac-bg: #0B1120;
-    --ac-card: #151F32;
-    --ac-border: rgba(148, 163, 184, 0.18);
-    --ac-blue: #3B82F6;
-    --ac-cyan: #06B6D4;
-    --ac-purple: #8B5CF6;
-    --ac-emerald: #10B981;
-    --ac-orange: #F59E0B;
-    --ac-coral: #EF4444;
-    --ac-text: #F8FAFC;
-    --ac-muted: #94A3B8;
+    --ac-bg: #F8FAFC;
+    --ac-card: #FFFFFF;
+    --ac-border: rgba(15, 23, 42, 0.1);
+    --ac-blue: #2563EB;
+    --ac-cyan: #0284C7;
+    --ac-purple: #7C3AED;
+    --ac-emerald: #059669;
+    --ac-orange: #D97706;
+    --ac-coral: #DC2626;
+    --ac-text: #0F172A;
+    --ac-muted: #475569;
 }
 
 .stApp {
@@ -20,7 +20,7 @@
 }
 
 section[data-testid="stSidebar"] {
-    background-color: #0F172A;
+    background-color: #FFFFFF;
     border-right: 1px solid var(--ac-border);
 }
 
@@ -30,12 +30,13 @@ section[data-testid="stSidebar"] {
 }
 
 h1, h2, h3 {
+    color: var(--ac-text);
     letter-spacing: -0.015em;
 }
 
 .autocare-breadcrumb {
     font-size: 0.8rem;
-    color: var(--ac-cyan);
+    color: var(--ac-blue);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     font-weight: 600;
@@ -67,28 +68,29 @@ h1, h2, h3 {
 .autocare-sidebar-sub {
     font-size: 0.78rem;
     color: var(--ac-cyan);
-    font-weight: 500;
+    font-weight: 600;
     margin-top: 0.1rem;
 }
 
 .autocare-user-pill {
     font-size: 0.85rem;
     color: var(--ac-text);
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.14), rgba(6, 182, 212, 0.08));
-    border: 1px solid rgba(59, 130, 246, 0.28);
+    background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
+    border: 1px solid rgba(37, 99, 235, 0.22);
     border-radius: 10px;
     padding: 0.55rem 0.85rem;
     text-align: right;
     margin-top: 0.35rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
-/* Modern Gradient KPI Cards */
+/* Modern Gradient KPI Cards (Light Theme) */
 .autocare-kpi-card {
     border-radius: 14px;
     padding: 1rem 1.15rem;
-    background: linear-gradient(145deg, #151F32 0%, #1B2840 100%);
+    background: #FFFFFF;
     border: 1px solid var(--ac-border);
-    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     margin-bottom: 0.45rem;
     min-height: 124px;
@@ -99,15 +101,15 @@ h1, h2, h3 {
 
 .autocare-kpi-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(2, 6, 23, 0.5);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
 }
 
-.autocare-kpi-blue { border-top: 3px solid var(--ac-blue); background: linear-gradient(145deg, #151F32 0%, rgba(59, 130, 246, 0.14) 100%); }
-.autocare-kpi-cyan { border-top: 3px solid var(--ac-cyan); background: linear-gradient(145deg, #151F32 0%, rgba(6, 182, 212, 0.14) 100%); }
-.autocare-kpi-purple { border-top: 3px solid var(--ac-purple); background: linear-gradient(145deg, #151F32 0%, rgba(139, 92, 246, 0.14) 100%); }
-.autocare-kpi-emerald { border-top: 3px solid var(--ac-emerald); background: linear-gradient(145deg, #151F32 0%, rgba(16, 185, 129, 0.14) 100%); }
-.autocare-kpi-orange { border-top: 3px solid var(--ac-orange); background: linear-gradient(145deg, #151F32 0%, rgba(245, 158, 11, 0.14) 100%); }
-.autocare-kpi-coral { border-top: 3px solid var(--ac-coral); background: linear-gradient(145deg, #151F32 0%, rgba(239, 68, 68, 0.14) 100%); }
+.autocare-kpi-blue { border-top: 3px solid var(--ac-blue); background: linear-gradient(145deg, #FFFFFF 0%, #EFF6FF 100%); }
+.autocare-kpi-cyan { border-top: 3px solid var(--ac-cyan); background: linear-gradient(145deg, #FFFFFF 0%, #ECFEFF 100%); }
+.autocare-kpi-purple { border-top: 3px solid var(--ac-purple); background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 100%); }
+.autocare-kpi-emerald { border-top: 3px solid var(--ac-emerald); background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%); }
+.autocare-kpi-orange { border-top: 3px solid var(--ac-orange); background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 100%); }
+.autocare-kpi-coral { border-top: 3px solid var(--ac-coral); background: linear-gradient(145deg, #FFFFFF 0%, #FEF2F2 100%); }
 
 .autocare-kpi-top {
     display: flex;
@@ -155,39 +157,39 @@ h1, h2, h3 {
 }
 
 .autocare-badge-green {
-    background-color: rgba(16, 185, 129, 0.16);
-    color: #34D399;
-    border: 1px solid rgba(16, 185, 129, 0.45);
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.38);
 }
 
 .autocare-badge-blue {
-    background-color: rgba(59, 130, 246, 0.16);
-    color: #60A5FA;
-    border: 1px solid rgba(59, 130, 246, 0.45);
+    background-color: rgba(59, 130, 246, 0.14);
+    color: #1D4ED8;
+    border: 1px solid rgba(59, 130, 246, 0.38);
 }
 
 .autocare-badge-purple {
-    background-color: rgba(139, 92, 246, 0.18);
-    color: #A78BFA;
-    border: 1px solid rgba(139, 92, 246, 0.48);
+    background-color: rgba(139, 92, 246, 0.14);
+    color: #6D28D9;
+    border: 1px solid rgba(139, 92, 246, 0.38);
 }
 
 .autocare-badge-amber {
     background-color: rgba(245, 158, 11, 0.16);
-    color: #FBBF24;
-    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #B45309;
+    border: 1px solid rgba(245, 158, 11, 0.42);
 }
 
 .autocare-badge-red {
-    background-color: rgba(239, 68, 68, 0.16);
-    color: #F87171;
-    border: 1px solid rgba(239, 68, 68, 0.45);
+    background-color: rgba(239, 68, 68, 0.14);
+    color: #B91C1C;
+    border: 1px solid rgba(239, 68, 68, 0.38);
 }
 
 .autocare-badge-gray {
-    background-color: rgba(148, 163, 184, 0.16);
-    color: #CBD5E1;
-    border: 1px solid rgba(148, 163, 184, 0.45);
+    background-color: rgba(148, 163, 184, 0.18);
+    color: #334155;
+    border: 1px solid rgba(148, 163, 184, 0.4);
 }
 
 .autocare-card-title {
@@ -234,14 +236,16 @@ button[data-baseweb="tab"] {
 }
 
 div[data-testid="stMetric"] {
-    background: linear-gradient(145deg, #151F32 0%, #19253B 100%);
+    background: #FFFFFF;
     border: 1px solid var(--ac-border);
     border-radius: 12px;
     padding: 0.85rem 1rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 div[data-testid="stDataFrame"] {
     border: 1px solid var(--ac-border);
     border-radius: 10px;
     overflow: hidden;
+    background: #FFFFFF;
 }
