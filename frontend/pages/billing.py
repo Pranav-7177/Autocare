@@ -23,7 +23,7 @@ from frontend.utils.helpers import (
     generate_invoice_pdf,
     records_to_dataframe,
 )
-from frontend.utils.session import get_current_user
+from frontend.utils.session import get_current_user, invalidate_dashboard_cache
 from services.billing_service import (
     create_invoice,
     delete_invoice,
@@ -267,6 +267,7 @@ def render() -> None:
                         notes=notes or None,
                     )
                     show_success(f"Invoice created successfully! ID: {invoice_id}")
+                    invalidate_dashboard_cache()
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
@@ -380,6 +381,7 @@ def render() -> None:
                             remarks=remarks or None,
                         )
                         show_success(f"Payment recorded! ID: {payment_id}")
+                        invalidate_dashboard_cache()
                         st.rerun()
                     except Exception as exc:
                         show_error(str(exc))
@@ -422,6 +424,7 @@ def render() -> None:
                 if st.button("Update Payment Status"):
                     try:
                         result = update_payment_status(selected_payment, new_status)
+                        invalidate_dashboard_cache()
                         show_success(f"Payment status updated! Invoice status: {result}")
                         st.rerun()
                     except Exception as exc:
@@ -471,6 +474,7 @@ def render() -> None:
                                 notes=notes or None,
                             )
                             show_success("Invoice updated successfully!")
+                            invalidate_dashboard_cache()
                             st.rerun()
                         except Exception as exc:
                             show_error(str(exc))
@@ -489,6 +493,7 @@ def render() -> None:
                 try:
                     result = delete_invoice(delete_id)
                     if result:
+                        invalidate_dashboard_cache()
                         show_success("Invoice deleted successfully!")
                         st.rerun()
                     else:

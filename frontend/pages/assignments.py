@@ -7,7 +7,7 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import render_status_badge, show_error, show_info, show_success
 from frontend.components.tables import render_table
 from frontend.utils.helpers import format_datetime, format_records
-from frontend.utils.session import get_current_user
+from frontend.utils.session import get_current_user, invalidate_dashboard_cache
 from services.job_service import get_all_job_cards
 from services.mechanic_assignment_service import (
     VALID_ASSIGNMENT_STATUSES,
@@ -99,6 +99,7 @@ def render() -> None:
                             assigned_by=current_user["user_id"] if current_user else None,
                             remarks=remarks or None,
                         )
+                        invalidate_dashboard_cache()
                         show_success(f"Assignment created! ID: {assignment_id}")
                         st.rerun()
                     except Exception as exc:
@@ -175,6 +176,7 @@ def render() -> None:
                 if st.button("Update Assignment Status"):
                     try:
                         update_assignment_status(int(selected_id), new_status)
+                        invalidate_dashboard_cache()
                         show_success("Assignment status updated!")
                         st.rerun()
                     except Exception as exc:
@@ -204,6 +206,7 @@ def render() -> None:
             if st.button("Delete Assignment", disabled=not confirm):
                 try:
                     delete_assignment(int(delete_id))
+                    invalidate_dashboard_cache()
                     show_success("Assignment deleted successfully!")
                     st.rerun()
                 except Exception as exc:

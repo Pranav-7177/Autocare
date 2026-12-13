@@ -10,7 +10,6 @@ for _path_str in (str(FRONTEND_DIR), str(PROJECT_ROOT)):
         sys.path.remove(_path_str)
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from PIL import Image
 import streamlit as st
 
 from frontend.components.sidebar import (
@@ -20,7 +19,7 @@ from frontend.components.sidebar import (
     render_sidebar_branding,
     render_sidebar_navigation,
 )
-from frontend.config import APP_ICON, APP_PAGE_TITLE, LOGO_PATH, PAGE_LAYOUT, load_css
+from frontend.config import APP_PAGE_TITLE, PAGE_LAYOUT, load_css, load_page_icon
 from frontend.pages import (
     assignments,
     billing,
@@ -45,7 +44,7 @@ from frontend.utils.session import (
 )
 from utils.auth import is_admin
 
-_page_icon = Image.open(LOGO_PATH) if LOGO_PATH.is_file() else APP_ICON
+_page_icon = load_page_icon()
 
 st.set_page_config(
     page_title=APP_PAGE_TITLE,

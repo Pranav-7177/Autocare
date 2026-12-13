@@ -7,6 +7,7 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error, show_info, show_success
 from frontend.components.tables import render_table
 from frontend.utils.helpers import format_datetime, format_records
+from frontend.utils.session import invalidate_dashboard_cache
 from services.inspection_service import (
     create_inspection,
     delete_inspection,
@@ -104,6 +105,7 @@ def render() -> None:
                         remarks=remarks or None,
                     )
                     show_success(f"Inspection created! ID: {inspection_id}")
+                    invalidate_dashboard_cache()
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
@@ -190,6 +192,7 @@ def render() -> None:
                                 remarks=remarks or None,
                             )
                             show_success("Inspection updated successfully!")
+                            invalidate_dashboard_cache()
                             st.rerun()
                         except Exception as exc:
                             show_error(str(exc))
@@ -207,6 +210,7 @@ def render() -> None:
             if st.button("Delete Inspection", disabled=not confirm):
                 try:
                     delete_inspection(delete_id)
+                    invalidate_dashboard_cache()
                     show_success("Inspection deleted successfully!")
                     st.rerun()
                 except Exception as exc:

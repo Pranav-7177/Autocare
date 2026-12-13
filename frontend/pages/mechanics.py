@@ -7,6 +7,7 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error, show_info, show_success
 from frontend.components.tables import render_table
 from frontend.utils.helpers import format_date, format_datetime, format_null, format_records
+from frontend.utils.session import invalidate_dashboard_cache
 from services.mechanic_service import (
     add_mechanic,
     delete_mechanic,
@@ -62,6 +63,7 @@ def render() -> None:
                         experience_years=int(experience),
                         is_available=available,
                     )
+                    invalidate_dashboard_cache()
                     show_success(f"Mechanic added! ID: {mechanic_id}")
                     st.rerun()
                 except Exception as exc:
@@ -130,6 +132,7 @@ def render() -> None:
                                 experience_years=int(experience),
                                 is_available=available,
                             )
+                            invalidate_dashboard_cache()
                             show_success("Mechanic updated successfully!")
                             st.rerun()
                         except Exception as exc:
@@ -148,6 +151,7 @@ def render() -> None:
             if st.button("Delete Mechanic", disabled=not confirm):
                 try:
                     delete_mechanic(delete_id)
+                    invalidate_dashboard_cache()
                     show_success("Mechanic deleted successfully!")
                     st.rerun()
                 except Exception as exc:

@@ -8,6 +8,7 @@ from frontend.components.notifications import show_error, show_success, show_war
 from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import FUEL_TYPES
 from frontend.utils.helpers import format_null, records_to_dataframe
+from frontend.utils.session import invalidate_dashboard_cache
 from services.service_history_service import get_vehicle_service_history
 from services.vehicle_service import (
     add_vehicle,
@@ -64,6 +65,7 @@ def render() -> None:
                         int(customer_id), reg_no, make, model,
                         int(year), fuel, color, chassis,
                     )
+                    invalidate_dashboard_cache()
                     show_success(f"Vehicle registered! ID: {vehicle_id}")
                 except Exception as exc:
                     show_error(str(exc))
@@ -172,6 +174,7 @@ def render() -> None:
                             reg_no, make, model, int(year),
                             fuel, color, chassis,
                         )
+                        invalidate_dashboard_cache()
                         show_success("Vehicle updated successfully!")
                         st.session_state.pop("edit_vehicle", None)
                     except Exception as exc:
@@ -186,6 +189,7 @@ def render() -> None:
             if confirm:
                 try:
                     deleted_id = delete_vehicle(int(delete_id))
+                    invalidate_dashboard_cache()
                     show_success(f"Vehicle {deleted_id} deleted!")
                 except Exception as exc:
                     show_error(str(exc))

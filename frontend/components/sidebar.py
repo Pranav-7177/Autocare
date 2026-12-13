@@ -10,6 +10,7 @@ from frontend.utils.validators import passwords_match
 from services.auth_service import change_password
 
 
+@st.cache_data(show_spinner=False)
 def _logo_data_uri() -> str | None:
     if LOGO_PATH.is_file():
         encoded = b64encode(LOGO_PATH.read_bytes()).decode("ascii")

@@ -1,6 +1,7 @@
 """Frontend configuration, constants, and asset loading for AutoCare."""
 
 from pathlib import Path
+from PIL import Image
 import streamlit as st
 
 FRONTEND_DIR = Path(__file__).resolve().parent
@@ -31,9 +32,24 @@ STOCK_MOVEMENT_TYPES = ["IN", "OUT", "ADJUSTMENT"]
 USER_ROLES = ["STAFF", "ADMIN"]
 
 
+@st.cache_resource(show_spinner=False)
+def load_page_icon():
+    """Load and cache the browser tab logo image once per server process."""
+    if LOGO_PATH.is_file():
+        return Image.open(LOGO_PATH)
+    return APP_ICON
+
+
+@st.cache_data(show_spinner=False)
+def _read_css_text(styles_path: str) -> str:
+    path = Path(styles_path)
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    return ""
+
+
 def load_css() -> None:
-    """Load global CSS from frontend/assets/styles.css if present."""
-    if STYLES_PATH.is_file():
-        css = STYLES_PATH.read_text(encoding="utf-8")
-        if css.strip():
-            st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    """Load global CSS from frontend/assets/styles.css using cached file read."""
+    css = _read_css_text(str(STYLES_PATH))
+    if css.strip():
+        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)

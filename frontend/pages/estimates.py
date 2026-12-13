@@ -15,6 +15,7 @@ from frontend.utils.helpers import (
     format_null,
     records_to_dataframe,
 )
+from frontend.utils.session import invalidate_dashboard_cache
 from services.approval_service import (
     VALID_DECISIONS,
     create_approval,
@@ -103,6 +104,7 @@ def render() -> None:
                         notes=notes or None,
                     )
                     show_success(f"Estimate created! ID: {estimate_id}")
+                    invalidate_dashboard_cache()
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
@@ -181,6 +183,7 @@ def render() -> None:
                 try:
                     result = update_estimate_status(status_id, new_status)
                     if result:
+                        invalidate_dashboard_cache()
                         show_success("Estimate status updated!")
                         st.rerun()
                     else:
@@ -225,6 +228,7 @@ def render() -> None:
                             approved_amount=approved_amount if decision == "APPROVED" else None,
                         )
                         show_success(f"Customer decision recorded! Approval ID: {approval_id}")
+                        invalidate_dashboard_cache()
                         st.rerun()
                     except Exception as exc:
                         show_error(str(exc))
@@ -276,6 +280,7 @@ def render() -> None:
                                 notes=notes or None,
                             )
                             if result:
+                                invalidate_dashboard_cache()
                                 show_success("Estimate updated successfully!")
                                 st.rerun()
                             else:
@@ -297,6 +302,7 @@ def render() -> None:
                 try:
                     result = delete_repair_estimate(delete_id)
                     if result:
+                        invalidate_dashboard_cache()
                         show_success("Estimate deleted successfully!")
                         st.rerun()
                     else:

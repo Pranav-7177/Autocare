@@ -344,6 +344,27 @@ def compute_service_performance_stats(mechanic_rows: Sequence, job_status_rows: 
     }
 
 
+def parts_consumption_to_dataframe(rows: Sequence) -> pd.DataFrame:
+    """Convert pre-aggregated SQL parts consumption rows into a display DataFrame."""
+    if not rows:
+        return pd.DataFrame(columns=["Part Code", "Part Name", "Category", "Total Quantity", "Total Spend"])
+
+    df = pd.DataFrame([dict(r) for r in rows])
+    df["total_quantity"] = pd.to_numeric(df["total_quantity"], errors="coerce").fillna(0).astype(int)
+    df["total_spend"] = df["total_spend"].apply(lambda v: float(v or 0))
+    df["category"] = df["category"].fillna("Uncategorized")
+    df = df.sort_values("total_quantity", ascending=False)
+    return df.rename(
+        columns={
+            "part_code": "Part Code",
+            "part_name": "Part Name",
+            "category": "Category",
+            "total_quantity": "Total Quantity",
+            "total_spend": "Total Spend",
+        }
+    )
+
+
 def aggregate_parts_consumption(job_cards: Sequence, get_parts_history_fn) -> pd.DataFrame:
     """Aggregate real spare-parts usage across job cards using Pandas without extra SQL queries."""
     records = []

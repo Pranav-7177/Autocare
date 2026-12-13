@@ -16,16 +16,14 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error, show_info, show_success
 from frontend.components.tables import render_searchable_table, render_table
 from frontend.utils.helpers import (
-    aggregate_parts_consumption,
     compute_inventory_stats,
     compute_revenue_stats,
     compute_service_performance_stats,
     format_currency,
+    parts_consumption_to_dataframe,
     records_to_dataframe,
 )
 from services.billing_service import get_all_invoices
-from services.inventory_service import get_all_parts
-from services.job_service import get_all_job_cards
 from services.reports_service import (
     get_customer_report,
     get_dashboard_summary,
@@ -33,10 +31,10 @@ from services.reports_service import (
     get_job_status_report,
     get_mechanic_performance_report,
     get_monthly_revenue_report,
+    get_parts_consumption_summary,
     get_popular_services_report,
     get_revenue_report,
 )
-from services.service_history_service import get_job_parts_history
 
 
 def render() -> None:
@@ -146,8 +144,7 @@ def render() -> None:
         st.subheader("Inventory & Parts Consumption Report")
         try:
             inventory_report = get_inventory_report()
-            parts_rows = get_all_parts()
-            inv_stats = compute_inventory_stats(parts_rows)
+            inv_stats = compute_inventory_stats(inventory_report)
             render_kpi_row([
                 ("Total SKUs", inv_stats["total_skus"]),
                 ("Total Units", inv_stats["total_units"]),
@@ -208,8 +205,7 @@ def render() -> None:
                     show_success("All parts have sufficient stock.")
 
             st.subheader("Parts Consumption Analysis")
-            job_cards = get_all_job_cards()
-            parts_usage_df = aggregate_parts_consumption(job_cards, get_job_parts_history)
+            parts_usage_df = parts_consumption_to_dataframe(get_parts_consumption_summary())
             if not parts_usage_df.empty:
                 display_usage = parts_usage_df.copy()
                 display_usage["Total Spend"] = display_usage["Total Spend"].apply(format_currency)

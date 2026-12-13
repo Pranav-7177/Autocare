@@ -15,25 +15,15 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error
 from frontend.components.tables import render_table
 from frontend.utils.helpers import (
-    aggregate_parts_consumption,
     compute_inventory_stats,
     compute_revenue_stats,
     compute_service_performance_stats,
     format_currency,
+    parts_consumption_to_dataframe,
     records_to_dataframe,
 )
-from services.billing_service import get_all_invoices
-from services.inventory_service import get_all_parts
-from services.job_service import VALID_JOB_STATUSES, get_all_job_cards
-from services.reports_service import (
-    get_dashboard_summary,
-    get_inventory_report,
-    get_job_status_report,
-    get_mechanic_performance_report,
-    get_monthly_revenue_report,
-    get_popular_services_report,
-)
-from services.service_history_service import get_job_parts_history
+from frontend.utils.session import load_dashboard_bundle
+from services.job_service import VALID_JOB_STATUSES
 
 
 def render() -> None:
@@ -45,15 +35,16 @@ def render() -> None:
     )
 
     try:
-        summary = get_dashboard_summary()
-        job_status_rows = get_job_status_report()
-        monthly_rows = get_monthly_revenue_report()
-        popular_services = get_popular_services_report()
-        inventory_rows = get_inventory_report()
-        mechanic_rows = get_mechanic_performance_report()
-        parts_rows = get_all_parts()
-        invoices = get_all_invoices()
-        job_cards = get_all_job_cards()
+        bundle = load_dashboard_bundle()
+        summary = bundle["summary"]
+        job_status_rows = bundle["job_status_rows"]
+        monthly_rows = bundle["monthly_rows"]
+        popular_services = bundle["popular_services"]
+        inventory_rows = bundle["inventory_rows"]
+        mechanic_rows = bundle["mechanic_rows"]
+        invoices = bundle["invoices"]
+        job_cards = bundle["recent_job_cards"]
+        parts_consumption_rows = bundle["parts_consumption_rows"]
 
         job_statuses = {row["job_status"]: int(row["total_jobs"]) for row in job_status_rows}
         completed_jobs = job_statuses.get("COMPLETED", 0) + job_statuses.get("CLOSED", 0)
@@ -151,7 +142,7 @@ def render() -> None:
         st.divider()
         st.subheader("Statistical Highlights ")
         rev_stats = compute_revenue_stats(monthly_rows, invoices)
-        inv_stats = compute_inventory_stats(parts_rows)
+        inv_stats = compute_inventory_stats(inventory_rows)
         perf_stats = compute_service_performance_stats(mechanic_rows, job_status_rows)
 
         render_kpi_row([
@@ -206,7 +197,7 @@ def render() -> None:
         with c5:
             render_service_performance_chart(mechanic_rows)
         with c6:
-            parts_usage_df = aggregate_parts_consumption(job_cards, get_job_parts_history)
+            parts_usage_df = parts_consumption_to_dataframe(parts_consumption_rows)
             render_parts_consumption_chart(parts_usage_df)
 
         if job_cards:

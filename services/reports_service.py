@@ -430,3 +430,188 @@ def get_customer_report():
 
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------
+# 9. PARTS CONSUMPTION SUMMARY (SINGLE AGGREGATED QUERY)
+# ---------------------------------------------------------
+
+def get_parts_consumption_summary():
+    """Return aggregated spare-parts consumption and spend across all job cards in one query."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("""
+                SELECT
+                    p.part_code,
+                    p.part_name,
+                    COALESCE(p.category, 'Uncategorized') AS category,
+                    COALESCE(SUM(pu.quantity), 0) AS total_quantity,
+                    COALESCE(SUM(pu.total_price), 0) AS total_spend
+                FROM parts_used pu
+                JOIN parts p
+                    ON pu.part_id = p.part_id
+                GROUP BY p.part_id, p.part_code, p.part_name, p.category
+                ORDER BY total_quantity DESC, p.part_name ASC;
+            """)
+            return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------
+# 10. COMBINED DASHBOARD BUNDLE (SINGLE CONNECTION)
+# ---------------------------------------------------------
+
+def get_dashboard_bundle():
+    """Fetch all read-only dashboard datasets over one pooled connection without duplicate queries."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("""
+                SELECT
+                    (SELECT COUNT(*) FROM customers) AS total_customers,
+                    (SELECT COUNT(*) FROM vehicles) AS total_vehicles,
+                    (SELECT COUNT(*) FROM mechanics) AS total_mechanics,
+                    (SELECT COUNT(*) FROM job_cards) AS total_jobs,
+                    (SELECT COUNT(*) FROM parts) AS total_parts,
+                    (SELECT COUNT(*) FROM invoices) AS total_invoices,
+                    COALESCE(
+                        (
+                            SELECT SUM(amount)
+                            FROM payments
+                            WHERE payment_status = 'SUCCESS'
+                        ), 0
+                    ) AS total_revenue,
+                    (
+                        SELECT COUNT(*)
+                        FROM parts
+                        WHERE stock_quantity <= minimum_stock
+                    ) AS low_stock_parts;
+            """)
+            summary = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT
+                    job_status,
+                    COUNT(*) AS total_jobs
+                FROM job_cards
+                GROUP BY job_status
+                ORDER BY job_status;
+            """)
+            job_status_rows = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    TO_CHAR(DATE_TRUNC('month', payment_date), 'YYYY-MM') AS revenue_month,
+                    SUM(amount) AS total_revenue,
+                    COUNT(*) AS total_transactions
+                FROM payments
+                WHERE payment_status = 'SUCCESS'
+                GROUP BY DATE_TRUNC('month', payment_date)
+                ORDER BY revenue_month ASC;
+            """)
+            monthly_rows = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    COALESCE(service_type, 'Unspecified') AS service_type,
+                    COUNT(*) AS total_jobs
+                FROM job_cards
+                GROUP BY service_type
+                ORDER BY total_jobs DESC;
+            """)
+            popular_services = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    part_id,
+                    part_name,
+                    part_code,
+                    category,
+                    unit_price,
+                    stock_quantity,
+                    minimum_stock,
+                    CASE
+                        WHEN stock_quantity = 0 THEN 'OUT_OF_STOCK'
+                        WHEN stock_quantity <= minimum_stock THEN 'LOW_STOCK'
+                        ELSE 'IN_STOCK'
+                    END AS stock_status
+                FROM parts
+                ORDER BY part_name;
+            """)
+            inventory_rows = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    m.mechanic_id,
+                    m.full_name AS mechanic_name,
+                    COUNT(ja.assignment_id) AS total_assignments,
+                    COUNT(CASE WHEN ja.assignment_status = 'COMPLETED' THEN 1 END) AS completed_jobs,
+                    COUNT(CASE WHEN ja.assignment_status = 'IN_PROGRESS' THEN 1 END) AS in_progress_jobs,
+                    COUNT(CASE WHEN ja.assignment_status = 'ASSIGNED' THEN 1 END) AS pending_jobs
+                FROM mechanics m
+                LEFT JOIN job_assignments ja
+                    ON m.mechanic_id = ja.mechanic_id
+                GROUP BY m.mechanic_id, m.full_name
+                ORDER BY completed_jobs DESC;
+            """)
+            mechanic_rows = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT invoice_id, grand_total
+                FROM invoices
+                ORDER BY invoice_id DESC;
+            """)
+            invoices = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    job_id,
+                    vehicle_id,
+                    created_by,
+                    job_number,
+                    customer_complaint,
+                    service_type,
+                    odometer_reading,
+                    job_status,
+                    check_in_date,
+                    expected_delivery_date,
+                    actual_delivery_date,
+                    notes,
+                    created_at,
+                    updated_at
+                FROM job_cards
+                ORDER BY check_in_date DESC, job_id DESC
+                LIMIT 5;
+            """)
+            recent_job_cards = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT
+                    p.part_code,
+                    p.part_name,
+                    COALESCE(p.category, 'Uncategorized') AS category,
+                    COALESCE(SUM(pu.quantity), 0) AS total_quantity,
+                    COALESCE(SUM(pu.total_price), 0) AS total_spend
+                FROM parts_used pu
+                JOIN parts p
+                    ON pu.part_id = p.part_id
+                GROUP BY p.part_id, p.part_code, p.part_name, p.category
+                ORDER BY total_quantity DESC, p.part_name ASC;
+            """)
+            parts_consumption_rows = cursor.fetchall()
+
+        return {
+            "summary": summary,
+            "job_status_rows": job_status_rows,
+            "monthly_rows": monthly_rows,
+            "popular_services": popular_services,
+            "inventory_rows": inventory_rows,
+            "mechanic_rows": mechanic_rows,
+            "invoices": invoices,
+            "recent_job_cards": recent_job_cards,
+            "parts_consumption_rows": parts_consumption_rows,
+        }
+    finally:
+        conn.close()

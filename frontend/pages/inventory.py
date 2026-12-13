@@ -9,7 +9,7 @@ from frontend.components.notifications import render_status_badge, show_error, s
 from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import STOCK_MOVEMENT_TYPES
 from frontend.utils.helpers import compute_inventory_stats, format_currency, records_to_dataframe
-from frontend.utils.session import get_current_user
+from frontend.utils.session import get_current_user, invalidate_dashboard_cache
 from services.inventory_service import (
     add_part,
     delete_part,
@@ -102,6 +102,7 @@ def render() -> None:
                         supplier_name=supplier_name or None,
                     )
                     show_success(f"Part added successfully! ID: {part_id}")
+                    invalidate_dashboard_cache()
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
@@ -178,6 +179,7 @@ def render() -> None:
                         performed_by=current_user["user_id"] if current_user else None,
                     )
                     show_success(f"Stock updated! Current Quantity: {new_stock}")
+                    invalidate_dashboard_cache()
                     st.rerun()
                 except Exception as exc:
                     show_error(str(exc))
@@ -220,6 +222,7 @@ def render() -> None:
                                 supplier_name=supplier_name or None,
                             )
                             if result:
+                                invalidate_dashboard_cache()
                                 show_success("Part updated successfully!")
                                 st.rerun()
                             else:
@@ -241,6 +244,7 @@ def render() -> None:
                 try:
                     result = delete_part(delete_id)
                     if result:
+                        invalidate_dashboard_cache()
                         show_success("Part deleted successfully!")
                         st.rerun()
                     else:

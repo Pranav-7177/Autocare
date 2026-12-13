@@ -21,7 +21,7 @@ from frontend.utils.helpers import (
     format_null,
     records_to_dataframe,
 )
-from frontend.utils.session import get_current_user
+from frontend.utils.session import get_current_user, invalidate_dashboard_cache
 from services.inventory_service import add_part_to_job, get_all_parts, get_parts_used_by_job
 from services.job_service import (
     VALID_JOB_STATUSES,
@@ -90,6 +90,7 @@ def render() -> None:
                         notes=notes,
                     )
                     show_success(f"Job created! ID: {result[0]}, Job Number: {result[1]}")
+                    invalidate_dashboard_cache()
                 except Exception as exc:
                     show_error(str(exc))
 
@@ -179,6 +180,7 @@ def render() -> None:
         if st.button("Update Status"):
             try:
                 result = update_job_status(int(job_id), new_status)
+                invalidate_dashboard_cache()
                 show_success(f"Job {result} status updated to {new_status}")
             except Exception as exc:
                 show_error(str(exc))
@@ -218,6 +220,7 @@ def render() -> None:
                             delivery,
                             notes,
                         )
+                        invalidate_dashboard_cache()
                         show_success("Job card updated!")
                         st.session_state.pop("edit_job", None)
                     except Exception as exc:
@@ -265,6 +268,7 @@ def render() -> None:
                             quantity=int(qty),
                             remarks=part_remarks or None,
                         )
+                        invalidate_dashboard_cache()
                         show_success(f"Part recorded (Usage ID: {usage_id}) and inventory stock deducted!")
                         st.rerun()
                     except Exception as exc:

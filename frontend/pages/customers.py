@@ -7,6 +7,7 @@ from frontend.components.navbar import render_page_header
 from frontend.components.notifications import show_error, show_success, show_warning
 from frontend.components.tables import render_searchable_table
 from frontend.utils.helpers import format_datetime, format_null, records_to_dataframe
+from frontend.utils.session import invalidate_dashboard_cache
 from services.customer_service import (
     add_customer,
     delete_customer,
@@ -54,6 +55,7 @@ def render() -> None:
             if submit:
                 try:
                     customer_id = add_customer(name, phone, email, address, city)
+                    invalidate_dashboard_cache()
                     show_success(f"Customer added successfully! ID: {customer_id}")
                 except Exception as exc:
                     show_error(str(exc))
@@ -144,6 +146,7 @@ def render() -> None:
                 if update:
                     try:
                         update_customer(int(customer_id), name, phone, email, address, city)
+                        invalidate_dashboard_cache()
                         show_success("Customer updated successfully!")
                         st.session_state.pop("edit_customer", None)
                     except Exception as exc:
@@ -163,6 +166,7 @@ def render() -> None:
             if confirm:
                 try:
                     deleted_id = delete_customer(int(delete_id))
+                    invalidate_dashboard_cache()
                     show_success(f"Customer {deleted_id} deleted successfully!")
                 except Exception as exc:
                     show_error(str(exc))

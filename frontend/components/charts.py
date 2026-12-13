@@ -1,5 +1,6 @@
-"""Light-themed Matplotlib visualization components for AutoCare."""
+"""Light-themed Matplotlib visualization components for AutoCare with cached PNG rendering."""
 
+from io import BytesIO
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -45,7 +46,7 @@ STATUS_COLOR_MAP = {
 
 
 def _create_dark_figure(figsize=(8, 4.2)):
-    fig, ax = plt.subplots(figsize=figsize, dpi=120)
+    fig, ax = plt.subplots(figsize=figsize, dpi=110)
     fig.patch.set_facecolor(BG_FIGURE)
     ax.set_facecolor(BG_AXES)
     ax.tick_params(colors=MUTED_COLOR, labelsize=9)
@@ -66,15 +67,26 @@ def _style_titles(ax, title: str, xlabel: str = "", ylabel: str = "") -> None:
         ax.set_ylabel(ylabel, color=MUTED_COLOR, fontsize=9.5, labelpad=8)
 
 
-def render_monthly_revenue_chart(monthly_rows) -> None:
-    """Render a dark-themed Matplotlib monthly revenue trend chart."""
-    if not monthly_rows:
-        st.info("No monthly revenue transactions recorded yet.")
-        return
+def _fig_to_png_bytes(fig) -> bytes:
+    buf = BytesIO()
+    try:
+        fig.savefig(
+            buf,
+            format="png",
+            dpi=110,
+            bbox_inches="tight",
+            pad_inches=0.16,
+            facecolor=BG_FIGURE,
+        )
+        return buf.getvalue()
+    finally:
+        plt.close(fig)
 
-    df = pd.DataFrame([dict(r) for r in monthly_rows])
-    months = df["revenue_month"].astype(str).tolist()
-    revenues = np.asarray([float(v or 0) for v in df["total_revenue"]], dtype=float)
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_monthly_revenue_png(data_key: tuple) -> bytes:
+    months = [item[0] for item in data_key]
+    revenues = np.asarray([item[1] for item in data_key], dtype=float)
 
     fig, ax = _create_dark_figure((8, 4.0))
     x = np.arange(len(months))
@@ -94,20 +106,28 @@ def render_monthly_revenue_chart(monthly_rows) -> None:
             fontweight="bold",
         )
     _style_titles(ax, "Monthly Revenue Trend", "Month", "Revenue (₹)")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
 
 
-def render_job_status_chart(job_status_rows) -> None:
-    """Render a Matplotlib bar chart of job counts colored by status."""
-    if not job_status_rows:
-        st.info("No job status records found.")
+def render_monthly_revenue_chart(monthly_rows) -> None:
+    """Render a light-themed Matplotlib monthly revenue trend chart."""
+    if not monthly_rows:
+        st.info("No monthly revenue transactions recorded yet.")
         return
 
-    labels = [str(r["job_status"]).replace("_", " ") for r in job_status_rows]
-    counts = np.asarray([int(r["total_jobs"] or 0) for r in job_status_rows], dtype=int)
-    colors = [STATUS_COLOR_MAP.get(str(r["job_status"]).upper(), PALETTE["blue"]) for r in job_status_rows]
+    data_key = tuple(
+        (str(r["revenue_month"]), float(r["total_revenue"] or 0))
+        for r in monthly_rows
+    )
+    st.image(_render_monthly_revenue_png(data_key), width="stretch")
+
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_job_status_png(data_key: tuple) -> bytes:
+    raw_statuses = [item[0] for item in data_key]
+    labels = [s.replace("_", " ") for s in raw_statuses]
+    counts = np.asarray([item[1] for item in data_key], dtype=int)
+    colors = [STATUS_COLOR_MAP.get(s.upper(), PALETTE["blue"]) for s in raw_statuses]
 
     fig, ax = _create_dark_figure((8, 4.0))
     x = np.arange(len(labels))
@@ -127,19 +147,26 @@ def render_job_status_chart(job_status_rows) -> None:
             fontweight="bold",
         )
     _style_titles(ax, "Job Status Distribution", "Status", "Number of Jobs")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
 
 
-def render_service_category_chart(popular_services_rows) -> None:
-    """Render a Matplotlib horizontal bar chart for service category distribution."""
-    if not popular_services_rows:
-        st.info("No service category data available.")
+def render_job_status_chart(job_status_rows) -> None:
+    """Render a Matplotlib bar chart of job counts colored by status."""
+    if not job_status_rows:
+        st.info("No job status records found.")
         return
 
-    labels = [str(r["service_type"] or "Unspecified").replace("_", " ") for r in popular_services_rows]
-    counts = np.asarray([int(r["total_jobs"] or 0) for r in popular_services_rows], dtype=int)
+    data_key = tuple(
+        (str(r["job_status"]), int(r["total_jobs"] or 0))
+        for r in job_status_rows
+    )
+    st.image(_render_job_status_png(data_key), width="stretch")
+
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_service_category_png(data_key: tuple) -> bytes:
+    labels = [item[0].replace("_", " ") for item in data_key]
+    counts = np.asarray([item[1] for item in data_key], dtype=int)
     cycle_colors = [PALETTE["cyan"], PALETTE["blue"], PALETTE["purple"], PALETTE["emerald"], PALETTE["orange"]]
     colors = [cycle_colors[i % len(cycle_colors)] for i in range(len(labels))]
 
@@ -161,21 +188,27 @@ def render_service_category_chart(popular_services_rows) -> None:
             fontweight="bold",
         )
     _style_titles(ax, "Service Category Distribution", "Total Jobs", "Service Type")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
 
 
-def render_inventory_stock_chart(inventory_rows) -> None:
-    """Render a Matplotlib chart comparing current stock against minimum thresholds."""
-    if not inventory_rows:
-        st.info("No inventory data available.")
+def render_service_category_chart(popular_services_rows) -> None:
+    """Render a Matplotlib horizontal bar chart for service category distribution."""
+    if not popular_services_rows:
+        st.info("No service category data available.")
         return
 
-    df = pd.DataFrame([dict(r) for r in inventory_rows]).sort_values("stock_quantity", ascending=True).head(12)
-    labels = df["part_name"].astype(str).tolist()
-    stock = np.asarray(df["stock_quantity"], dtype=int)
-    minimums = np.asarray(df["minimum_stock"], dtype=int)
+    data_key = tuple(
+        (str(r["service_type"] or "Unspecified"), int(r["total_jobs"] or 0))
+        for r in popular_services_rows
+    )
+    st.image(_render_service_category_png(data_key), width="stretch")
+
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_inventory_stock_png(data_key: tuple) -> bytes:
+    labels = [item[0] for item in data_key]
+    stock = np.asarray([item[1] for item in data_key], dtype=int)
+    minimums = np.asarray([item[2] for item in data_key], dtype=int)
     bar_colors = [
         PALETTE["coral"] if s <= 0 else (PALETTE["orange"] if s <= m else PALETTE["emerald"])
         for s, m in zip(stock, minimums)
@@ -190,20 +223,30 @@ def render_inventory_stock_chart(inventory_rows) -> None:
     ax.invert_yaxis()
     ax.legend(facecolor=BG_FIGURE, edgecolor=GRID_COLOR, labelcolor=TEXT_COLOR, fontsize=8.5)
     _style_titles(ax, "Inventory Stock vs. Minimum Threshold", "Units", "Spare Part")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
 
 
-def render_parts_consumption_chart(parts_df: pd.DataFrame) -> None:
-    """Render a Matplotlib chart for spare parts consumption quantities."""
-    if parts_df is None or parts_df.empty:
-        st.info("No spare parts consumption recorded on job cards yet.")
+def render_inventory_stock_chart(inventory_rows) -> None:
+    """Render a Matplotlib chart comparing current stock against minimum thresholds."""
+    if not inventory_rows:
+        st.info("No inventory data available.")
         return
 
-    top_df = parts_df.head(10)
-    labels = top_df["Part Name"].astype(str).tolist()
-    qtys = np.asarray(top_df["Total Quantity"], dtype=int)
+    sorted_rows = sorted(
+        inventory_rows,
+        key=lambda r: int(r["stock_quantity"] or 0),
+    )[:12]
+    data_key = tuple(
+        (str(r["part_name"]), int(r["stock_quantity"] or 0), int(r["minimum_stock"] or 0))
+        for r in sorted_rows
+    )
+    st.image(_render_inventory_stock_png(data_key), width="stretch")
+
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_parts_consumption_png(data_key: tuple) -> bytes:
+    labels = [item[0] for item in data_key]
+    qtys = np.asarray([item[1] for item in data_key], dtype=int)
 
     fig, ax = _create_dark_figure((8, max(3.6, 0.48 * len(labels) + 1.4)))
     y = np.arange(len(labels))
@@ -223,21 +266,29 @@ def render_parts_consumption_chart(parts_df: pd.DataFrame) -> None:
             fontweight="bold",
         )
     _style_titles(ax, "Parts Consumption Analysis", "Units Consumed", "Spare Part")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
 
 
-def render_service_performance_chart(mechanic_rows) -> None:
-    """Render a Matplotlib stacked bar chart of mechanic assignment performance."""
-    if not mechanic_rows:
-        st.info("No mechanic performance data available.")
+def render_parts_consumption_chart(parts_df: pd.DataFrame) -> None:
+    """Render a Matplotlib chart for spare parts consumption quantities."""
+    if parts_df is None or parts_df.empty:
+        st.info("No spare parts consumption recorded on job cards yet.")
         return
 
-    names = [str(r["mechanic_name"] or f"Mechanic {r['mechanic_id']}") for r in mechanic_rows]
-    completed = np.asarray([int(r["completed_jobs"] or 0) for r in mechanic_rows], dtype=int)
-    in_progress = np.asarray([int(r["in_progress_jobs"] or 0) for r in mechanic_rows], dtype=int)
-    pending = np.asarray([int(r["pending_jobs"] or 0) for r in mechanic_rows], dtype=int)
+    top_df = parts_df.head(10)
+    data_key = tuple(
+        (str(name), int(qty))
+        for name, qty in zip(top_df["Part Name"].tolist(), top_df["Total Quantity"].tolist())
+    )
+    st.image(_render_parts_consumption_png(data_key), width="stretch")
+
+
+@st.cache_data(ttl=300, max_entries=64, show_spinner=False)
+def _render_service_performance_png(data_key: tuple) -> bytes:
+    names = [item[0] for item in data_key]
+    completed = np.asarray([item[1] for item in data_key], dtype=int)
+    in_progress = np.asarray([item[2] for item in data_key], dtype=int)
+    pending = np.asarray([item[3] for item in data_key], dtype=int)
 
     fig, ax = _create_dark_figure((8, max(3.6, 0.55 * len(names) + 1.4)))
     y = np.arange(len(names))
@@ -249,6 +300,35 @@ def render_service_performance_chart(mechanic_rows) -> None:
     ax.invert_yaxis()
     ax.legend(facecolor=BG_FIGURE, edgecolor=GRID_COLOR, labelcolor=TEXT_COLOR, fontsize=8.5)
     _style_titles(ax, "Mechanic Service Performance", "Assignments", "Mechanic")
-    fig.tight_layout()
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    return _fig_to_png_bytes(fig)
+
+
+def render_service_performance_chart(mechanic_rows) -> None:
+    """Render a Matplotlib stacked bar chart of mechanic assignment performance."""
+    if not mechanic_rows:
+        st.info("No mechanic performance data available.")
+        return
+
+    data_key = tuple(
+        (
+            str(r["mechanic_name"] or f"Mechanic {r['mechanic_id']}"),
+            int(r["completed_jobs"] or 0),
+            int(r["in_progress_jobs"] or 0),
+            int(r["pending_jobs"] or 0),
+        )
+        for r in mechanic_rows
+    )
+    st.image(_render_service_performance_png(data_key), width="stretch")
+
+
+def clear_chart_cache() -> None:
+    """Clear cached chart image renders."""
+    for fn in (
+        _render_monthly_revenue_png,
+        _render_job_status_png,
+        _render_service_category_png,
+        _render_inventory_stock_png,
+        _render_parts_consumption_png,
+        _render_service_performance_png,
+    ):
+        fn.clear()

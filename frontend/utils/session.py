@@ -3,6 +3,7 @@
 import streamlit as st
 
 from database.db_connection import check_database_connection
+from services.reports_service import get_dashboard_bundle
 
 TRANSIENT_EDIT_KEYS = (
     "edit_customer",
@@ -46,12 +47,24 @@ def set_current_user(user: dict) -> None:
     st.session_state["current_user"] = user
 
 
+@st.cache_data(ttl=15, show_spinner=False)
+def load_dashboard_bundle() -> dict:
+    """Cache read-only dashboard query bundle briefly to cut WAN round-trips across reruns."""
+    return get_dashboard_bundle()
+
+
+def invalidate_dashboard_cache() -> None:
+    """Clear short-lived dashboard query bundle cache after mutating CRUD actions."""
+    load_dashboard_bundle.clear()
+
+
 def clear_user_session() -> None:
-    """Clear authenticated user and cached edit records on logout."""
+    """Clear authenticated user, cached edit records, and dashboard cache on logout."""
     st.session_state.pop("current_user", None)
     st.session_state.pop("_autocare_nav_pages", None)
     for key in TRANSIENT_EDIT_KEYS:
         st.session_state.pop(key, None)
+    invalidate_dashboard_cache()
 
 
 def register_navigation_pages(pages_by_url: dict) -> None:
