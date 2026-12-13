@@ -3,7 +3,6 @@
 import streamlit as st
 
 from database.db_connection import check_database_connection
-from services.reports_service import get_dashboard_bundle
 
 TRANSIENT_EDIT_KEYS = (
     "edit_customer",
@@ -50,6 +49,8 @@ def set_current_user(user: dict) -> None:
 @st.cache_data(ttl=15, show_spinner=False)
 def load_dashboard_bundle() -> dict:
     """Cache read-only dashboard query bundle briefly to cut WAN round-trips across reruns."""
+    from services.reports_service import get_dashboard_bundle
+
     return get_dashboard_bundle()
 
 

@@ -5,9 +5,19 @@ import sys
 
 FRONTEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = FRONTEND_DIR.parent
-for _path_str in (str(FRONTEND_DIR), str(PROJECT_ROOT)):
-    while _path_str in sys.path:
-        sys.path.remove(_path_str)
+
+
+def _resolve_safe(path_entry: str) -> Path | None:
+    try:
+        return Path(path_entry or ".").resolve()
+    except (OSError, ValueError):
+        return None
+
+
+sys.path[:] = [
+    p for p in sys.path
+    if _resolve_safe(p) not in (FRONTEND_DIR, PROJECT_ROOT)
+]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 import streamlit as st
