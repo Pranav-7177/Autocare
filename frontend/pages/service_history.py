@@ -93,7 +93,7 @@ def render() -> None:
         jobs = get_all_job_cards()
         if jobs:
             job_ids = [j[0] for j in jobs]
-            job_labels = {j[0]: f"{j[0]} - {j[3]} ({j[7]})" for j in jobs}
+            job_labels = {j[0]: f"{j[0]} - {j[3]}" for j in jobs}
             selected_job = st.selectbox(
                 "Select Job Card",
                 job_ids,

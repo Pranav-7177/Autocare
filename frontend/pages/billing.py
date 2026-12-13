@@ -1,5 +1,6 @@
-"""Billing & Payments (Invoice Management) page with Pandas tables and NumPy totals."""
+"""Billing & Payments (Invoice Management) page with dedicated Payments tab and cost prefill."""
 
+from decimal import Decimal
 from html import escape
 import streamlit as st
 
@@ -22,6 +23,7 @@ from frontend.utils.helpers import (
     generate_invoice_pdf,
     records_to_dataframe,
 )
+from frontend.utils.session import get_current_user
 from services.billing_service import (
     create_invoice,
     delete_invoice,
@@ -34,6 +36,8 @@ from services.billing_service import (
     update_invoice,
     update_payment_status,
 )
+from services.estimate_service import get_estimates_by_job
+from services.inventory_service import get_parts_used_by_job
 from services.service_history_service import get_job_service_details
 
 
@@ -200,22 +204,51 @@ def render() -> None:
         subtitle="Manage customer invoices, payments, printing, and PDF exports.",
         breadcrumb="Navigation / Billing & Invoices",
     )
+    current_user = get_current_user()
+    default_user_id = int(current_user["user_id"]) if current_user else 1
 
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "Create Invoice",
         "View Invoices",
+        "💳 Payments",
         "Update Invoice",
         "Delete Invoice",
     ])
 
     with tab1:
         st.subheader("Create New Invoice")
+        job_id = st.number_input("Job ID", min_value=1, step=1, key="create_inv_job_id")
+
+        prefill_labour = 0.0
+        prefill_parts = 0.0
+        prefill_other = 0.0
+        prefill_tax = 0.0
+        try:
+            job_estimates = get_estimates_by_job(int(job_id))
+            approved_est = next((e for e in job_estimates if e["estimate_status"] == "APPROVED"), None)
+            chosen_est = approved_est or (job_estimates[0] if job_estimates else None)
+            used_parts = get_parts_used_by_job(int(job_id))
+            parts_used_sum = sum((Decimal(str(p["total_price"] or 0)) for p in used_parts), Decimal("0.00"))
+            if chosen_est:
+                prefill_labour = float(chosen_est["labour_cost"] or 0)
+                prefill_parts = float(parts_used_sum if parts_used_sum > 0 else (chosen_est["parts_cost"] or 0))
+                prefill_other = float(chosen_est["other_charges"] or 0)
+                prefill_tax = float(chosen_est["tax_amount"] or 0)
+                show_info(
+                    f"Loaded reference costs from estimate {chosen_est['estimate_number']} ({chosen_est['estimate_status']})"
+                    + (f" and {len(used_parts)} recorded spare part item(s)." if used_parts else ".")
+                )
+            elif used_parts:
+                prefill_parts = float(parts_used_sum)
+                show_info(f"Loaded parts cost ({format_currency(parts_used_sum)}) from {len(used_parts)} recorded spare part(s).")
+        except Exception:
+            pass
+
         with st.form("create_invoice_form"):
-            job_id = st.number_input("Job ID", min_value=1, step=1)
-            labour_cost = st.number_input("Labour Cost", min_value=0.0)
-            parts_cost = st.number_input("Parts Cost", min_value=0.0)
-            other_charges = st.number_input("Other Charges", min_value=0.0)
-            tax_amount = st.number_input("Tax Amount", min_value=0.0)
+            labour_cost = st.number_input("Labour Cost", min_value=0.0, value=prefill_labour)
+            parts_cost = st.number_input("Parts Cost", min_value=0.0, value=prefill_parts)
+            other_charges = st.number_input("Other Charges", min_value=0.0, value=prefill_other)
+            tax_amount = st.number_input("Tax Amount", min_value=0.0, value=prefill_tax)
             discount = st.number_input("Discount", min_value=0.0)
             due_date = st.date_input("Due Date")
             notes = st.text_area("Notes")
@@ -264,7 +297,7 @@ def render() -> None:
                 inspect_id = st.selectbox(
                     "Select Invoice to View",
                     list(invoice_map.keys()),
-                    format_func=lambda iid: f"{invoice_map[iid]['invoice_number']} (ID: {iid} · {invoice_map[iid]['payment_status']})",
+                    format_func=lambda iid: f"{invoice_map[iid]['invoice_number']} (ID: {iid})",
                     key="inspect_invoice_select",
                 )
                 selected_record = get_invoice_by_id(inspect_id)
@@ -287,52 +320,104 @@ def render() -> None:
                         show_info("No invoice found.")
                 except Exception as exc:
                     show_error(str(exc))
+        else:
+            show_info("No invoices found.")
 
-            st.divider()
-            st.subheader("Record Payment")
-            invoice_ids = [i["invoice_id"] for i in invoices]
-            selected_invoice = st.selectbox("Select Invoice", invoice_ids)
-            amount = st.number_input("Payment Amount", min_value=0.01)
-            payment_method = st.selectbox("Payment Method", PAYMENT_METHODS)
-            transaction_reference = st.text_input("Transaction Reference")
-            received_by = st.number_input("Received By (User ID)", min_value=1, step=1)
-            remarks = st.text_area("Payment Remarks")
+    with tab3:
+        st.subheader("Payments Management")
+        invoices = get_all_invoices()
+        payments = get_all_payments()
 
-            if st.button("Record Payment"):
-                try:
-                    payment_id = record_payment(
-                        invoice_id=selected_invoice,
-                        amount=amount,
-                        payment_method=payment_method,
-                        transaction_reference=transaction_reference or None,
-                        received_by=int(received_by),
-                        remarks=remarks or None,
-                    )
-                    show_success(f"Payment recorded! ID: {payment_id}")
-                    st.rerun()
-                except Exception as exc:
-                    show_error(str(exc))
+        if payments:
+            pay_stats = compute_numeric_stats(
+                [p["amount"] for p in payments if p["payment_status"] == "SUCCESS"]
+            )
+            render_kpi_row([
+                ("Total Payments", len(payments)),
+                ("Successful Payments", pay_stats["count"]),
+                ("Total Collected", format_currency(pay_stats["total"])),
+                ("Avg Payment", format_currency(pay_stats["mean"])),
+            ])
+
+        if invoices:
+            invoice_map = {i["invoice_id"]: i for i in invoices}
+            selected_invoice = st.selectbox(
+                "Select Invoice",
+                list(invoice_map.keys()),
+                format_func=lambda iid: f"{invoice_map[iid]['invoice_number']} (ID: {iid})",
+                key="pay_tab_invoice_select",
+            )
+            st.caption(f"Invoice Grand Total: {format_currency(invoice_map[selected_invoice]['grand_total'])}")
+            render_status_badge(invoice_map[selected_invoice]["payment_status"], label="Invoice Payment Status")
+
+            with st.form("record_payment_form"):
+                amount = st.number_input(
+                    "Payment Amount",
+                    min_value=0.01,
+                    value=max(float(invoice_map[selected_invoice]["grand_total"] or 0), 0.01),
+                    key="pay_tab_amount",
+                )
+                payment_method = st.selectbox("Payment Method", PAYMENT_METHODS, key="pay_tab_method")
+                transaction_reference = st.text_input("Transaction Reference", key="pay_tab_ref")
+                received_by = st.number_input(
+                    "Received By (User ID)",
+                    min_value=1,
+                    step=1,
+                    value=default_user_id,
+                    key="pay_tab_received_by",
+                )
+                remarks = st.text_area("Payment Remarks", key="pay_tab_remarks")
+                pay_submit = st.form_submit_button("Record Payment")
+
+                if pay_submit:
+                    try:
+                        payment_id = record_payment(
+                            invoice_id=selected_invoice,
+                            amount=amount,
+                            payment_method=payment_method,
+                            transaction_reference=transaction_reference or None,
+                            received_by=int(received_by),
+                            remarks=remarks or None,
+                        )
+                        show_success(f"Payment recorded! ID: {payment_id}")
+                        st.rerun()
+                    except Exception as exc:
+                        show_error(str(exc))
 
             st.divider()
             st.subheader("Payment Records")
-            if st.button("View All Payments"):
-                payments = get_all_payments()
-                render_table(_payments_df(payments), empty_message="No payments found.")
+            col_all, col_sel = st.columns(2)
+            with col_all:
+                if st.button("View All Payments", width="stretch"):
+                    st.session_state["payments_view_mode"] = "all"
+            with col_sel:
+                if st.button("View Payments for Selected Invoice", width="stretch"):
+                    st.session_state["payments_view_mode"] = "invoice"
 
-            if st.button("View Payments for Selected Invoice"):
-                payments = get_payments_by_invoice(selected_invoice)
-                render_table(_payments_df(payments), empty_message="No payments found.")
+            view_mode = st.session_state.get("payments_view_mode", "all")
+            if view_mode == "invoice":
+                render_table(
+                    _payments_df(get_payments_by_invoice(selected_invoice)),
+                    empty_message="No payments found for selected invoice.",
+                )
+            else:
+                render_searchable_table(
+                    _payments_df(payments),
+                    search_label="Search Payments (Invoice ID, Method, Reference, Status)",
+                    search_key="payments_table_search",
+                    empty_message="No payments found.",
+                    sort_options=["Payment ID", "Invoice ID", "Payment Status"],
+                )
 
-            st.divider()
-            st.subheader("Update Payment Status")
-            payments = get_all_payments()
             if payments:
+                st.divider()
+                st.subheader("Update Payment Status")
                 payment_ids = [p["payment_id"] for p in payments]
-                selected_payment = st.selectbox("Select Payment ID", payment_ids)
+                selected_payment = st.selectbox("Select Payment ID", payment_ids, key="pay_tab_status_id")
                 current_pay = next((p for p in payments if p["payment_id"] == selected_payment), None)
                 if current_pay:
                     render_status_badge(current_pay["payment_status"], label="Current Payment Status")
-                new_status = st.selectbox("New Payment Status", PAYMENT_STATUSES)
+                new_status = st.selectbox("New Payment Status", PAYMENT_STATUSES, key="pay_tab_new_status")
 
                 if st.button("Update Payment Status"):
                     try:
@@ -342,9 +427,9 @@ def render() -> None:
                     except Exception as exc:
                         show_error(str(exc))
         else:
-            show_info("No invoices found.")
+            show_info("Create an invoice before recording payments.")
 
-    with tab3:
+    with tab4:
         st.subheader("Update Invoice")
         invoices = get_all_invoices()
         if invoices:
@@ -392,7 +477,7 @@ def render() -> None:
         else:
             show_info("No invoices available.")
 
-    with tab4:
+    with tab5:
         st.subheader("Delete Invoice")
         invoices = get_all_invoices()
         if invoices:

@@ -6,10 +6,18 @@ import streamlit as st
 
 def _as_dataframe(data) -> pd.DataFrame:
     if isinstance(data, pd.DataFrame):
-        return data
-    if not data:
+        df = data.copy()
+    elif not data:
         return pd.DataFrame()
-    return pd.DataFrame(data)
+    else:
+        df = pd.DataFrame(data)
+
+    for col in df.columns:
+        if df[col].dtype == "object":
+            types = {type(v) for v in df[col].dropna()}
+            if len(types) > 1 and str in types:
+                df[col] = df[col].astype(str)
+    return df
 
 
 def render_table(data, empty_message: str = "No records found.", column_config=None) -> bool:

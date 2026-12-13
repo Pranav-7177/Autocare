@@ -1,8 +1,9 @@
-"""Job Card Management page with Pandas search/sort and status indicators."""
+"""Job Card Management page with Pandas search/sort, status indicators, and spare parts usage."""
 
+from decimal import Decimal
 import streamlit as st
 
-from frontend.components.cards import render_detail_card
+from frontend.components.cards import render_detail_card, render_kpi_row
 from frontend.components.navbar import render_page_header
 from frontend.components.notifications import (
     render_status_badge,
@@ -11,9 +12,17 @@ from frontend.components.notifications import (
     show_success,
     show_warning,
 )
-from frontend.components.tables import render_searchable_table
+from frontend.components.tables import render_searchable_table, render_table
 from frontend.config import SERVICE_TYPES
-from frontend.utils.helpers import format_date, format_datetime, format_null, records_to_dataframe
+from frontend.utils.helpers import (
+    format_currency,
+    format_date,
+    format_datetime,
+    format_null,
+    records_to_dataframe,
+)
+from frontend.utils.session import get_current_user
+from services.inventory_service import add_part_to_job, get_all_parts, get_parts_used_by_job
 from services.job_service import (
     VALID_JOB_STATUSES,
     create_job_card,
@@ -48,12 +57,14 @@ def render() -> None:
         subtitle="Create, track, and update vehicle service job cards.",
         breadcrumb="Navigation / Job Cards",
     )
+    current_user = get_current_user()
 
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "➕ Create Job",
         "📋 View Jobs",
         "🔄 Update Status",
         "✏️ Edit Job",
+        "🔩 Parts Used",
     ])
 
     with tab1:
@@ -75,6 +86,7 @@ def render() -> None:
                         service,
                         int(odometer),
                         delivery,
+                        created_by=current_user["user_id"] if current_user else None,
                         notes=notes,
                     )
                     show_success(f"Job created! ID: {result[0]}, Job Number: {result[1]}")
@@ -127,7 +139,7 @@ def render() -> None:
                     selected_jid = st.selectbox(
                         "Select Job Card",
                         list(job_map.keys()),
-                        format_func=lambda jid: f"{jid} - {job_map[jid][3]} ({job_map[jid][7]})",
+                        format_func=lambda jid: f"{jid} - {job_map[jid][3]}",
                         key="job_detail_select",
                     )
                     detail = get_job_by_id(int(selected_jid))
@@ -210,3 +222,72 @@ def render() -> None:
                         st.session_state.pop("edit_job", None)
                     except Exception as exc:
                         show_error(str(exc))
+
+    with tab5:
+        st.subheader("Add Spare Parts to Job Card")
+        jobs = get_all_job_cards()
+        parts = get_all_parts()
+
+        if jobs and parts:
+            job_map = {j[0]: j for j in jobs}
+            part_map = {p["part_id"]: p for p in parts}
+
+            selected_job = st.selectbox(
+                "Select Job Card",
+                list(job_map.keys()),
+                format_func=lambda jid: f"{jid} - {job_map[jid][3]}",
+                key="parts_used_job_select",
+            )
+            render_status_badge(job_map[selected_job][7], label="Selected Job Status")
+
+            with st.form("add_part_used_form"):
+                selected_part = st.selectbox(
+                    "Select Spare Part",
+                    list(part_map.keys()),
+                    format_func=lambda pid: (
+                        f"{part_map[pid]['part_code']} - {part_map[pid]['part_name']}"
+                    ),
+                    key="parts_used_part_select",
+                )
+                st.caption(
+                    f"Available Stock: {part_map[selected_part]['stock_quantity']} · "
+                    f"Unit Price: {format_currency(part_map[selected_part]['unit_price'])}"
+                )
+                qty = st.number_input("Quantity Used", min_value=1, step=1, key="parts_used_qty")
+                part_remarks = st.text_input("Remarks (optional)", key="parts_used_remarks")
+                add_part_btn = st.form_submit_button("Add Spare Part to Job")
+
+                if add_part_btn:
+                    try:
+                        usage_id = add_part_to_job(
+                            job_id=int(selected_job),
+                            part_id=int(selected_part),
+                            quantity=int(qty),
+                            remarks=part_remarks or None,
+                        )
+                        show_success(f"Part recorded (Usage ID: {usage_id}) and inventory stock deducted!")
+                        st.rerun()
+                    except Exception as exc:
+                        show_error(str(exc))
+
+            st.subheader("Spare Parts Recorded on Selected Job")
+            used_rows = get_parts_used_by_job(int(selected_job))
+            if used_rows:
+                total_parts_val = sum((Decimal(str(r["total_price"] or 0)) for r in used_rows), Decimal("0.00"))
+                total_units = sum(int(r["quantity"] or 0) for r in used_rows)
+                render_kpi_row([
+                    ("Line Items", len(used_rows)),
+                    ("Total Units Used", total_units),
+                    ("Total Parts Cost", format_currency(total_parts_val)),
+                ])
+                used_df = records_to_dataframe(
+                    used_rows,
+                    labels={"usage_id": "Usage ID", "job_id": "Job ID", "part_id": "Part ID"},
+                    currency_fields=("unit_price", "total_price"),
+                    datetime_fields=("used_at",),
+                )
+                render_table(used_df)
+            else:
+                show_info("No spare parts recorded for this job card yet.")
+        else:
+            show_info("Ensure at least one job card and one spare part exist.")

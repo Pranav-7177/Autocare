@@ -338,3 +338,110 @@ def get_low_stock_parts():
             return cursor.fetchall()
     finally:
         conn.close()
+
+
+# 8. RECORD SPARE PART USAGE FOR A JOB CARD
+def add_part_to_job(job_id, part_id, quantity, remarks=None):
+    """Record a spare part used on a job card; DB trigger deducts stock automatically."""
+    validate_id(job_id, "job_id")
+    validate_id(part_id, "part_id")
+    quantity = validate_quantity(quantity, "quantity")
+    if quantity == 0:
+        raise ValueError("Quantity must be greater than zero")
+
+    conn = get_connection()
+    if conn is None:
+        raise ConnectionError("Database connection failed")
+
+    try:
+        with conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT job_id FROM job_cards WHERE job_id = %s;",
+                    (job_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ValueError("Job card not found")
+
+                cursor.execute(
+                    """
+                    SELECT unit_price, stock_quantity
+                    FROM parts
+                    WHERE part_id = %s
+                    FOR UPDATE;
+                    """,
+                    (part_id,),
+                )
+                part = cursor.fetchone()
+                if part is None:
+                    raise ValueError("Part not found")
+
+                unit_price, current_stock = part[0], part[1] or 0
+                if current_stock < quantity:
+                    raise ValueError(
+                        f"Insufficient stock: available {current_stock}, requested {quantity}"
+                    )
+
+                total_price = (Decimal(str(unit_price)) * quantity).quantize(Decimal("0.01"))
+                cursor.execute(
+                    """
+                    INSERT INTO parts_used (
+                        job_id,
+                        part_id,
+                        quantity,
+                        unit_price,
+                        total_price,
+                        remarks
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    RETURNING usage_id;
+                    """,
+                    (
+                        job_id,
+                        part_id,
+                        quantity,
+                        unit_price,
+                        total_price,
+                        remarks.strip() if isinstance(remarks, str) and remarks.strip() else None,
+                    ),
+                )
+                return cursor.fetchone()[0]
+    finally:
+        conn.close()
+
+
+# 9. GET PARTS USED FOR A JOB CARD
+def get_parts_used_by_job(job_id):
+    """Retrieve spare parts used for a given job card."""
+    validate_id(job_id, "job_id")
+
+    conn = get_connection()
+    if conn is None:
+        raise ConnectionError("Database connection failed")
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    pu.usage_id,
+                    pu.job_id,
+                    pu.part_id,
+                    p.part_code,
+                    p.part_name,
+                    p.category,
+                    pu.quantity,
+                    pu.unit_price,
+                    pu.total_price,
+                    pu.used_at,
+                    pu.remarks
+                FROM parts_used pu
+                JOIN parts p ON pu.part_id = p.part_id
+                WHERE pu.job_id = %s
+                ORDER BY pu.used_at DESC, pu.usage_id DESC;
+                """,
+                (job_id,),
+            )
+            return cursor.fetchall()
+    finally:
+        conn.close()

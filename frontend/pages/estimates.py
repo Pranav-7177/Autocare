@@ -1,4 +1,4 @@
-"""Estimate Management page with Pandas tables and NumPy cost analytics."""
+"""Estimate Management & Customer Approvals page."""
 
 import streamlit as st
 
@@ -14,6 +14,12 @@ from frontend.utils.helpers import (
     format_datetime,
     format_null,
     records_to_dataframe,
+)
+from services.approval_service import (
+    VALID_DECISIONS,
+    create_approval,
+    get_all_approvals,
+    get_approvals_by_estimate,
 )
 from services.estimate_service import (
     create_repair_estimate,
@@ -42,17 +48,33 @@ def _estimates_df(rows):
     )
 
 
+def _approvals_df(rows):
+    return records_to_dataframe(
+        rows,
+        labels={
+            "approval_id": "Approval ID",
+            "estimate_id": "Estimate ID",
+            "approved_amount": "Approved Amount",
+            "decision_date": "Decision Date",
+        },
+        currency_fields=("approved_amount",),
+        datetime_fields=("decision_date",),
+        status_fields=("decision",),
+    )
+
+
 def render() -> None:
     """Render the Estimate Management page."""
     render_page_header(
         "Estimates",
-        subtitle="Prepare repair cost estimates and itemized breakdowns.",
+        subtitle="Prepare repair cost estimates, itemized breakdowns, and customer approvals.",
         breadcrumb="Navigation / Estimates",
     )
 
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "Add Estimate",
         "View Estimates",
+        "Customer Approvals",
         "Update Estimate",
         "Delete Estimate",
     ])
@@ -109,7 +131,7 @@ def render() -> None:
                 selected_eid = st.selectbox(
                     "Select Estimate to Inspect",
                     list(emap.keys()),
-                    format_func=lambda eid: f"{emap[eid]['estimate_number']} (ID: {eid} · {emap[eid]['estimate_status']})",
+                    format_func=lambda eid: f"{emap[eid]['estimate_number']} (ID: {eid})",
                     key="estimate_detail_select",
                 )
                 est = get_estimate_by_id(selected_eid)
@@ -169,6 +191,54 @@ def render() -> None:
             show_info("No estimates found.")
 
     with tab3:
+        st.subheader("Record Customer Estimate Approval")
+        estimates = get_all_estimates()
+        if estimates:
+            emap = {e["estimate_id"]: e for e in estimates}
+            target_eid = st.selectbox(
+                "Select Estimate",
+                list(emap.keys()),
+                format_func=lambda eid: f"{emap[eid]['estimate_number']} (ID: {eid})",
+                key="approval_estimate_select",
+            )
+            selected_est = emap[target_eid]
+            st.caption(f"Estimated Total: {format_currency(selected_est['total_estimated_cost'])}")
+            render_status_badge(selected_est["estimate_status"], label="Estimate Status")
+
+            with st.form("record_approval_form"):
+                decision = st.selectbox("Customer Decision", sorted(VALID_DECISIONS), key="approval_decision")
+                approved_amount = st.number_input(
+                    "Approved Amount (₹)",
+                    min_value=0.0,
+                    value=float(selected_est["total_estimated_cost"] or 0),
+                    key="approval_amount_input",
+                )
+                customer_remarks = st.text_area("Customer Remarks", key="approval_remarks_input")
+                submit_approval = st.form_submit_button("Submit Customer Decision")
+
+                if submit_approval:
+                    try:
+                        approval_id = create_approval(
+                            estimate_id=int(target_eid),
+                            decision=decision,
+                            customer_remarks=customer_remarks or None,
+                            approved_amount=approved_amount if decision == "APPROVED" else None,
+                        )
+                        show_success(f"Customer decision recorded! Approval ID: {approval_id}")
+                        st.rerun()
+                    except Exception as exc:
+                        show_error(str(exc))
+
+            st.subheader("Approval History for Selected Estimate")
+            est_approvals = get_approvals_by_estimate(int(target_eid))
+            render_table(_approvals_df(est_approvals), empty_message="No approvals recorded for this estimate yet.")
+
+            st.subheader("All Customer Approvals")
+            render_table(_approvals_df(get_all_approvals()), empty_message="No customer approvals recorded yet.")
+        else:
+            show_info("Create an estimate before recording customer approvals.")
+
+    with tab4:
         st.subheader("Update Estimate Details")
         estimates = get_all_estimates()
         if estimates:
@@ -215,7 +285,7 @@ def render() -> None:
         else:
             show_info("No estimates available.")
 
-    with tab4:
+    with tab5:
         st.subheader("Delete Estimate")
         estimates = get_all_estimates()
         if estimates:

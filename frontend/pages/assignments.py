@@ -73,7 +73,7 @@ def render() -> None:
 
         if jobs and mechanics:
             job_ids = [j[0] for j in jobs]
-            job_labels = {j[0]: f"{j[0]} - {j[3]} ({j[7]})" for j in jobs}
+            job_labels = {j[0]: f"{j[0]} - {j[3]}" for j in jobs}
             mechanic_ids = [m[0] for m in mechanics]
             mechanic_labels = {m[0]: f"{m[0]} - {m[2]}" for m in mechanics}
 
